@@ -7,7 +7,11 @@ export function staticExample(product: CatalogProduct) {
   const key = product.sku + "-" + s.assetVersion;
   const alt = s.seo && s.seo.assetVersion===s.assetVersion ? s.seo.alt : undefined;
   const local = (examples as Record<string,string>)[key];
-  if (local) return {alt:alt || local, small: "/examples/"+key+"-640.webp", large: "/examples/"+key+"-1200.webp"};
+  if (local) {
+    const small = "/examples/"+key+"-640.webp";
+    const large = "/examples/"+key+"-1200.webp";
+    return {alt:alt || local, small, large, srcSet:small+" 640w, "+large+" 1200w"};
+  }
   const root = "https://downloads.leemockups.com/static-mockups/"+product.sku+"/"+s.assetVersion+"/";
   const small = root + (s.thumbnailPath?.endsWith(".webp") ? "thumbnail.webp" : "thumbnail.png");
   return {alt: alt || product.name.replace(/Video Mockup/gi,"Static Mockup"), small,

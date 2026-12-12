@@ -18,9 +18,11 @@ export function FreeStaticCatalog({ products, singleCategory }: { singleCategory
       {categories.map(item => <button type="button" aria-pressed={category === item.slug} className={category === item.slug ? "selected" : ""} onClick={() => setCategory(item.slug)} key={item.slug}>{item.label}</button>)}
       {published.filter(p=>matchesMockupCategory(p,"apparel")).length>=2 && <a className="scene-link" href="/free-mockups/apparel/">T-shirt generator →</a>}
     </div>}
-    {!published.length ? <div className="catalog-no-results"><h2>Free static mockups are on the way</h2><p>Each scene is hand-picked before it joins this collection.</p><a className="button secondary" href="/mockups/">Browse video mockups</a></div> : <div className="mockup-grid">{visible.map(product => <a className="mockup-card-link" href={`/free-mockups/${product.sku}/`} key={product.sku}><article className="mockup-card">
-      <div className="mockup-card-image"><img src={staticExample(product).small} alt={staticExample(product).alt} loading="lazy" decoding="async" width={400} height={400} /></div>
+    {!published.length ? <div className="catalog-no-results"><h2>Free static mockups are on the way</h2><p>Each scene is hand-picked before it joins this collection.</p><a className="button secondary" href="/mockups/">Browse video mockups</a></div> : <div className="mockup-grid">{visible.map(product => {
+      const example = staticExample(product);
+      return <a className="mockup-card-link" href={`/free-mockups/${product.sku}/`} key={product.sku}><article className="mockup-card">
+      <div className="mockup-card-image"><img src={example.small} srcSet={example.srcSet} sizes={example.srcSet ? "(max-width: 620px) calc(100vw - 30px), (max-width: 900px) 48vw, min(24vw, 280px)" : undefined} alt={example.alt} loading="lazy" decoding="async" width={400} height={400} /></div>
       <div className="mockup-card-body"><strong className="static-card-title">{stillCopy(product).name}</strong><div className="mockup-specs"><strong>Free</strong><div><span>2000 × 2000</span><span>Single PNG · No watermark</span></div></div></div>
-    </article></a>)}</div>}
+    </article></a>;})}</div>}
   </section>;
 }
