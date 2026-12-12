@@ -8,7 +8,7 @@ export function trackingAllowed() {
 }
 export function saveTrackingConsent(allowed:boolean) {
  localStorage.setItem(consentKey,JSON.stringify({analytics:allowed,advertising:allowed}));
- if(!allowed)localStorage.removeItem("leemockups-attribution");
+ if(!allowed){localStorage.removeItem("leemockups-attribution");try{sessionStorage.removeItem("lm-static-origin");}catch{}}
  window.dispatchEvent(new Event("leemockups-consent"));
 }
 

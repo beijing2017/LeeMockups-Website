@@ -341,6 +341,7 @@ async function preview(){
     await Promise.all(videos.map(v=>seek(v,(previewFrameIndex+.5)/manifest.fps)));
     await render(previewFrameIndex);
     hideStatus();
+    return true;
   }
   catch(error){showError(`Preview failed: ${error.message}`);}
   finally{busy=false;$('exportBtn').disabled=!userArtworkReady;}
@@ -363,7 +364,7 @@ $('file').addEventListener('change',async event=>{
     setupArtworkRenderer();
     userArtworkReady=true;
     uvEditor.setArtwork(bitmap);
-    await preview();
+    if(await preview()) void import("./upload-metric.mjs").then(m=>m.reportUpload(sampleId)).catch(()=>{});
   }catch(error){$('exportBtn').disabled=!userArtworkReady;showError(`Could not read the image: ${error.message}`);}
 });
 

@@ -1,8 +1,19 @@
+function sourceFields(input, sku) {
+  const origin = input?.origin_static_sku;
+  const path = input?.entry_path_type;
+  if (path === 'video_only' || path === 'unknown') return {entry_path_type:path};
+  if (typeof origin !== 'string' || !/^LM-VM-[A-Z]{3}-\d{3}$/.test(origin)) return {};
+  if (!['static_same','static_cross','assisted'].includes(path)) return {};
+  return {origin_static_sku:origin,entry_path_type:path === 'assisted' || !sku ? path :
+    origin === sku ? 'static_same' : 'static_cross'};
+}
+
 export function checkoutAnalyticsMetadata(analytics) {
   const allowed = analytics?.consent === 'granted';
   const client = String(analytics?.clientId || '').trim();
   const session = String(analytics?.sessionId || '').trim();
   return {
+    ...(allowed ? sourceFields(analytics) : {}),
     ga_consent: allowed ? 'granted' : 'denied',
     ...(allowed && /^\d+\.\d+$/.test(client) && client.length <= 64 ? {ga_client_id:client} : {}),
     ...(allowed && /^\d+$/.test(session) && session.length <= 32 ? {ga_session_id:session} : {}),
@@ -27,6 +38,7 @@ function money(checkout) {
 export function purchaseSkipReason(checkout, sku) {
   if (checkout?.status !== 'completed') return 'checkout_not_completed';
   if (!['live','prod'].includes(checkout?.mode)) return 'checkout_mode_invalid';
+  if (checkout?.order?.mode && !['live','prod'].includes(checkout.order.mode)) return 'order_mode_invalid';
   if (checkout?.order?.status !== 'paid') return 'order_not_paid';
   if (!/^ch_[A-Za-z0-9]+$/.test(checkout?.id || '')) return 'checkout_id_invalid';
   if (!/^ord_[A-Za-z0-9]+$/.test(checkout?.order?.id || '')) return 'order_id_missing';
@@ -47,6 +59,7 @@ export function buildGa4Purchase(checkout, sku) {
     client_id:String(checkout.metadata.ga_client_id),
     consent:{ad_user_data:'GRANTED',ad_personalization:'GRANTED'},
     events:[{name:'purchase',params:{
+      ...sourceFields(checkout.metadata,sku),
       transaction_id:checkout.order.id,currency,value,
       ...(tax ? {tax} : {}),
       items:[{item_id:sku,price:value,quantity:1}],

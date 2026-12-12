@@ -3,6 +3,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Play } from "lucide-react";
+import { trackingAllowed } from "@/lib/analytics-consent";
+import { checkoutSource } from "@/lib/scene-events";
 import { readAnalyticsIdentifiers, readAttribution, trackEvent } from "@/lib/marketing-attribution";
 import { openPurchasedComposer } from "@/lib/browser-composer";
 
@@ -16,7 +18,7 @@ function randomToken(){
   return Array.from(bytes,(value)=>value.toString(16).padStart(2,"0")).join("");
 }
 
-export function CreemCheckoutButton({sku}:{sku:string}){
+export function CreemCheckoutButton({sku,price}:{sku:string;price?:number}){
   const [opening,setOpening]=useState(false),[checking,setChecking]=useState(true),[error,setError]=useState(""),[downloads,setDownloads]=useState<DownloadItem[]>([]);
   const downloadLock=useRef(false);
   const storageKey=`leemockups-purchase:${sku}`;
@@ -67,13 +69,14 @@ export function CreemCheckoutButton({sku}:{sku:string}){
     setOpening(true);setError("");
     try{
       const claimToken=randomToken();localStorage.setItem(`${storageKey}:pending`,JSON.stringify({claimToken}));
+      const source=checkoutSource(sku);
       const analytics=await readAnalyticsIdentifiers().catch(()=>({consent:"denied",reason:"identifier_read_failed"}));
-      const response=await fetch(checkoutApi,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sku,claimToken,attribution:readAttribution(),analytics})});
+      const response=await fetch(checkoutApi,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sku,claimToken,attribution:readAttribution(),analytics:trackingAllowed()?{...analytics,...source}:{consent:"denied"}})});
       const body=await response.json();
       if(!response.ok||!body.checkoutUrl)throw new Error(body.error||"Checkout could not open.");
       const checkoutId=new URL(body.checkoutUrl).pathname.match(/\/(ch_[A-Za-z\d]+)\/?$/)?.[1];
       if(checkoutId)localStorage.setItem(`${storageKey}:pending`,JSON.stringify({claimToken,checkoutId}));
-      trackEvent("begin_checkout",{items:[{item_id:sku}]});window.location.assign(body.checkoutUrl);
+      trackEvent("begin_checkout",{...source,sku,currency:"USD",value:price,items:[{item_id:sku,item_variant:"video_paid",quantity:1,price}]});window.location.assign(body.checkoutUrl);
     }catch(reason){localStorage.removeItem(`${storageKey}:pending`);setError(reason instanceof Error?reason.message:"Checkout could not open. Please try again.");setOpening(false)}
   }
   async function beginCreate(item:DownloadItem){

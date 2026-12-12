@@ -115,3 +115,17 @@ test('a normal paid webhook reports purchase once and preserves preexisting orde
   assert.equal(response.status,200);assert.equal((await response.json()).downloads[0].sku,sku);
  }
 });
+
+test('source is allowlisted, bound to actual paid SKU and stripped without consent',()=>{
+ const analytics={consent:'granted',clientId:'123.456',origin_static_sku:sku,entry_path_type:'static_cross',filename:'private'};
+ const metadata=checkoutAnalyticsMetadata(analytics);
+ assert.equal(metadata.filename,undefined);
+ assert.deepEqual(checkoutAnalyticsMetadata({...analytics,consent:'denied'}),{ga_consent:'denied'});
+ const sale={...checkout,metadata,order:{...checkout.order,amount_paid:499}};
+ const params=buildGa4Purchase(sale,sku).events[0].params;
+ assert.equal(params.value,4.99);
+ assert.equal(params.entry_path_type,'static_same');
+ assert.equal(buildGa4Purchase(sale,'LM-VM-XYZ-987').events[0].params.entry_path_type,'static_cross');
+ assert.equal(buildGa4Purchase({...sale,order:{...sale.order,mode:'test'}},sku),null);
+ assert.equal(checkoutAnalyticsMetadata({...analytics,origin_static_sku:'invalid'}).origin_static_sku,undefined);
+});
