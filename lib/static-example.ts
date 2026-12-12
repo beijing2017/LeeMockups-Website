@@ -5,10 +5,11 @@ import examples from "./example-alt.json";
 export function staticExample(product: CatalogProduct) {
   const s = product.staticMockup!;
   const key = product.sku + "-" + s.assetVersion;
-  const alt = (examples as Record<string,string>)[key];
-  if (alt) return {alt, small: "/examples/"+key+"-640.webp", large: "/examples/"+key+"-1200.webp"};
+  const alt = s.seo && s.seo.assetVersion===s.assetVersion ? s.seo.alt : undefined;
+  const local = (examples as Record<string,string>)[key];
+  if (local) return {alt:alt || local, small: "/examples/"+key+"-640.webp", large: "/examples/"+key+"-1200.webp"};
   const root = "https://downloads.leemockups.com/static-mockups/"+product.sku+"/"+s.assetVersion+"/";
   const small = root + (s.thumbnailPath?.endsWith(".webp") ? "thumbnail.webp" : "thumbnail.png");
-  return {alt: product.name.replace(/Video Mockup/gi,"Static Mockup"), small,
+  return {alt: alt || product.name.replace(/Video Mockup/gi,"Static Mockup"), small,
     large: s.previewPath?.endsWith("/preview.webp") ? root+"preview.webp" : small};
 }

@@ -1,8 +1,11 @@
+import { social } from "@/lib/search-metadata";
 import type { Metadata } from "next";
 import { SiteNav } from "@/components/site-nav";
 import { PolicyLinks } from "@/components/policy-links";
 
-export const metadata: Metadata = { title: "Privacy Policy", description: "How LeeMockups collects, uses, and protects personal information.", alternates: { canonical: "/privacy/" } };
+export const metadata: Metadata = { title: { absolute: "LeeMockups Privacy Policy" },
+  description: "Read how LeeMockups handles browser-based artwork, site analytics and information associated with purchases.",
+  ...social("LeeMockups Privacy Policy", "Read how LeeMockups handles browser-based artwork, site analytics and information associated with purchases.", "/privacy/"), alternates: { canonical: "/privacy/" } };
 
 export default function PrivacyPage() {
   return <main className="legal-page"><SiteNav /><article className="legal-shell shell">

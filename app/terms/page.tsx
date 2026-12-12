@@ -1,8 +1,11 @@
+import { social } from "@/lib/search-metadata";
 import type { Metadata } from "next";
 import { SiteNav } from "@/components/site-nav";
 import { PolicyLinks } from "@/components/policy-links";
 
-export const metadata: Metadata = { title: "Terms of Service", description: "Terms governing the LeeMockups website, online creator, and digital mockup products.", alternates: { canonical: "/terms/" } };
+export const metadata: Metadata = { title: { absolute: "LeeMockups Terms of Service" },
+  description: "Review the terms for using LeeMockups, purchasing a scene and working with your exported images and videos.",
+  ...social("LeeMockups Terms of Service", "Review the terms for using LeeMockups, purchasing a scene and working with your exported images and videos.", "/terms/"), alternates: { canonical: "/terms/" } };
 
 export default function TermsPage() {
   return <main className="legal-page"><SiteNav /><article className="legal-shell shell">

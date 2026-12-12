@@ -21,7 +21,8 @@ export type CatalogProduct = {
   resolution?: string;
   durationSeconds?: number;
   isFree?: boolean;
-  staticMockup?: { status: string; frame: number; assetVersion: string; manifestPath: string; thumbnailPath?: string; previewPath?: string; width: number; height: number; format: string; watermark: boolean };
+  previewPublishedAt?: string;
+  staticMockup?: { seo?: {name:string;title:string;meta:string;h1:string;description:string;alt:string;assetVersion:string}; status: string; frame: number; assetVersion: string; manifestPath: string; thumbnailPath?: string; previewPath?: string; width: number; height: number; format: string; watermark: boolean };
   sampleUrl?: string;
   supportedPlatforms?: string;
   includedFiles?: string[];
@@ -34,7 +35,7 @@ let catalogPromise: Promise<SeoCatalog> | undefined;
 
 export function getSeoCatalogData(): Promise<SeoCatalog> {
   catalogPromise ??= (process.env.NODE_ENV === "production"
-    ? import("node:fs/promises").then(({ readFile }) => readFile(`${process.cwd()}/.catalog-build.json`, "utf8")).then(JSON.parse)
+    ? import("node:fs/promises").then(({ readFile }) => readFile(process.env.SEO_LOCAL_SNAPSHOT || `${process.cwd()}/.catalog-build.json`, "utf8")).then(JSON.parse)
     : fetch(`${catalogAssetBase}/catalog/products.json?seo-build=${Date.now()}`, { cache: "force-cache" }).then(async (response) => {
       if (!response.ok) throw new Error(`Product catalog returned ${response.status}`);
       return response.json();

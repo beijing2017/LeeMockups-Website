@@ -37,7 +37,7 @@ export function useSceneEvents(product:CatalogProduct|undefined,staticPage=false
       if(staticPage)remember(sku);
       seen.current.add(id);
       trackEvent("view_item",{sku,item_variant:variant,currency:"USD",value:price,
-        ...checkoutSource(sku),items:[{item_id:sku,item_variant:variant,price,quantity:1}]});
+        ...(staticPage ? {entry_path_type:"static_view"} : checkoutSource(sku)),items:[{item_id:sku,item_variant:variant,price,quantity:1}]});
     }
     view();
     window.addEventListener("leemockups-consent",view);
@@ -50,10 +50,11 @@ export function useSceneEvents(product:CatalogProduct|undefined,staticPage=false
       first_in_view:seen.current.has(id)?0:1,...extra});
     seen.current.add(id);
   }
-  function upgrade(entry_point:string){
-    if(!sku||!product||product.isFree)return;
-    remember(sku,sku);
-    event("click_video_upgrade",{entry_point,destination_type:"video_paid"});
+  function upgrade(entry_point:string,target=product){
+    if(!sku||!target||target.isFree)return;
+    remember(sku,target.sku);
+    event("click_video_upgrade",{entry_point,sku:target.sku,origin_static_sku:sku,
+      entry_path_type:target.sku===sku?"static_same":"static_cross",destination_type:"video_paid"},target.sku);
   }
   function preview(){
     if(!sku)return;

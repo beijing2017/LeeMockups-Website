@@ -1,3 +1,4 @@
+import {social} from "@/lib/search-metadata";
 import type { Metadata } from "next";
 import { SiteNav } from "@/components/site-nav";
 import { PolicyLinks } from "@/components/policy-links";
@@ -10,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: {absolute:"Free Mockups Online – T-Shirts and Picture Frames | LeeMockups"},
     description: "Choose a T-shirt or frame, add your design and download one 2000 × 2000 PNG without a watermark or sign-up.",
+    ...social("Free Mockups Online – T-Shirts and Picture Frames | LeeMockups","Choose a T-shirt or frame, add your design and download one 2000 × 2000 PNG without a watermark or sign-up.","/free-mockups/"),
     alternates: { canonical: "/free-mockups/" },
     robots: { index: publishedStaticProducts(products).length > 0, follow: true },
   };

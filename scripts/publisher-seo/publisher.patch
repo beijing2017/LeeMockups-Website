@@ -1,0 +1,161 @@
+diff --git a/publisher/registry.mjs b/publisher/registry.mjs
+index ebf0a92..1eaabff 100644
+--- a/publisher/registry.mjs
++++ b/publisher/registry.mjs
+@@ -1,4 +1,5 @@
+ import fs from "node:fs";
++import {approveStaticSeo} from './static-seo.mjs';
+ import {publishStaticState} from "./static-assets.mjs";
+ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+@@ -98,7 +99,12 @@ export async function updateProduct(sku, fields) {
+       if(fields.staticStatus==='published'){
+         if(process.env.STATIC_MOCKUPS_SITE_READY!=='true')throw new Error('官网免费静态入口尚未部署，当前仅可准备素材。');
+         const {staticDraftInfo}=await import('./static-mockup.mjs');const info=staticDraftInfo(sku);if(info.stale)throw new Error('源文件已变更，请重新选帧。');
+-        product.staticMockup=publishStaticState(product.staticMockup,info.draft);
++        const previous=product.staticMockup;
++        const state=publishStaticState(previous,info.draft);
++        if(fields.staticSeo) state.seo=approveStaticSeo(fields.staticSeo,state,sku,registry.products);
++        else if(previous.status!=='published'||previous.assetVersion!==state.assetVersion)
++          throw Error("请先审核当前帧的静态版文案。");
++        product.staticMockup=state;
+       }else product.staticMockup={...(product.staticMockup||{}),status:fields.staticStatus};
+     }
+     const allowed = ["displayName", "fullName", "motion", "color", "scene", "style", "etsyUrl", "purchaseProvider", "providerProductId", "purchaseUrl", "priceUsd", "resolution", "durationSeconds", "deliveryUrl", "isFree", "sampleUrl", "supportedPlatforms", "includedFiles", "primaryKeyword", "keywords", "webAssetsUploaded", "browserTestApproved", "content"];
+diff --git a/publisher/server.mjs b/publisher/server.mjs
+index 7edca91..a941dc7 100644
+--- a/publisher/server.mjs
++++ b/publisher/server.mjs
+@@ -192,7 +192,7 @@ http.createServer(async (req, res) => {
+       return send(res,200,{ok:true,frame:info.draft.frame,previewUrl:'/static-preview/'+sku+'/'+info.draft.frame+'/index.html'});
+     } catch(error){return send(res,400,{error:error.message})}finally{staticBuilds.delete(sku)}
+   }
+-  const staticAsset=/^\/static-preview\/(LM-VM-[A-Z]{3}-\d{3})\/(\d{1,3})\/(index\.html|manifest\.json|mesh\.bin|black\.png|white\.png|base\.png|gpu-backface\.js|uv-editor-v4\.mjs|logo\.png)$/.exec(pathname);
++  const staticAsset=/^\/static-preview\/(LM-VM-[A-Z]{3}-\d{3})\/(\d{1,3})\/(index\.html|manifest\.json|mesh\.bin|black\.png|white\.png|base\.png|gpu-backface\.js|uv-editor-v4\.mjs|logo\.png|thumbnail\.png)$/.exec(pathname);
+   if(staticAsset&&req.method==='GET'){
+     const [,sku,frame,name]=staticAsset;const file=path.join(root,'publisher-output',sku,'static-frame-local-'+Number(frame),name);
+     if(!fs.existsSync(file))return send(res,404,{error:'素材尚未生成。'});
+diff --git a/publisher/static-assets.mjs b/publisher/static-assets.mjs
+index ba24786..4a36d10 100644
+--- a/publisher/static-assets.mjs
++++ b/publisher/static-assets.mjs
+@@ -12,7 +12,7 @@ export function planStaticAssets({product,outputRoot,draft}){
+  const version=hash.digest('hex').slice(0,24),prefix=`static-mockups/${product.sku}/${version}`;
+  return {directory,manifest,version,prefix,assets:[...files,'manifest.json'].map(name=>({local:name,r2Key:prefix+'/'+name,contentType:name.endsWith('.webp')?'image/webp':name.endsWith('.png')?'image/png':name.endsWith('.json')?'application/json':'application/octet-stream'})),publicMetadata:{status:'published',frame:draft.frame,assetVersion:version,manifestPath:prefix+'/manifest.json',thumbnailPath:prefix+'/thumbnail.webp',previewPath:prefix+'/preview.webp',width:2000,height:2000,format:'PNG',watermark:false}};
+ }
+-export function publicStaticMetadata(product){const value=product.staticMockup;if(!value?.enabled||value.status!=='published'||!value.uploaded||!value.assetVersion||!value.manifestPath)return undefined;return {status:'published',frame:value.frame,assetVersion:value.assetVersion,manifestPath:value.manifestPath,thumbnailPath:value.thumbnailPath||value.manifestPath.replace(/manifest\.json$/,'thumbnail.png'),...(value.previewPath?{previewPath:value.previewPath}:{}),width:2000,height:2000,format:'PNG',watermark:false};}
++export function publicStaticMetadata(product){const value=product.staticMockup;if(!value?.enabled||value.status!=='published'||!value.uploaded||!value.assetVersion||!value.manifestPath)return undefined;return {...(value.seo?.assetVersion===value.assetVersion?{seo:value.seo}:{}),status:'published',frame:value.frame,assetVersion:value.assetVersion,manifestPath:value.manifestPath,thumbnailPath:value.thumbnailPath||value.manifestPath.replace(/manifest\.json$/,'thumbnail.png'),...(value.previewPath?{previewPath:value.previewPath}:{}),width:2000,height:2000,format:'PNG',watermark:false};}
+ 
+ export function stageStaticUpload(current,plan){return {...current,pending:{uploaded:true,frame:plan.manifest.frame,assetVersion:plan.version,manifestPath:plan.prefix+'/manifest.json',thumbnailPath:plan.publicMetadata?.thumbnailPath||plan.prefix+'/thumbnail.png',...(plan.publicMetadata?.previewPath?{previewPath:plan.publicMetadata.previewPath}:{}),sourceHash:plan.manifest.sourceHash}};}
+ export function publishStaticState(current,draft){const candidate=current?.pending||current;if(!current?.enabled||!candidate?.uploaded||!candidate.assetVersion||candidate.frame!==draft?.frame||candidate.sourceHash!==draft?.sourceHash)throw Error('选定静帧已变更，请重新生成并上传静态素材。');const {pending,...state}=current;return {...state,...candidate,status:'published'};}
+diff --git a/publisher/ui.html b/publisher/ui.html
+index 8b69c46..e12bf73 100644
+--- a/publisher/ui.html
++++ b/publisher/ui.html
+@@ -58,7 +58,7 @@
+ 
+ <section class="panel" data-step="3"><h2>4. 生成与上传素材</h2><p class="lead">生成网站预览和商品素材。生成完成后先检查结果，再上传到 R2。</p><div class="suggestion" id="fileSummary"></div><div class="suggestion" id="inlineStaticPanel"><label class="check-row"><input type="checkbox" id="inlineStaticEnabled">为此样机准备免费静态版本</label><p class="small">在下方预览中选定静帧；沿用“生成并检查素材”一并生成本地静态素材。默认不开启，暂不上传官网。</p><iframe id="inlineStaticEditor" title="样机静帧选择与预览" hidden style="width:100%;height:1050px;border:0"></iframe><p id="inlineStaticMessage" class="small" role="status"></p></div><div class="actions"><button class="btn" id="prepare">生成并检查素材</button><button class="btn safe" id="uploadR2" disabled>上传网站素材</button></div><div class="actions between"><button class="btn secondary previous">上一步</button><button class="btn primary next" disabled>下一步</button></div><div id="step3Message" class="notice" hidden></div></section>
+ 
+-<section class="panel" data-step="4"><h2>5. 确认发布状态</h2><p class="lead">确认素材状态并同步到独立站。新样机先在本地网页完成测试，再发布到官网。</p><div class="suggestion"><strong>上线前网页测试</strong><p class="small">打开当前样机的本地测试页，上传自己的贴图，检查预览、拖动方向、视频播放及五张静帧。</p><a id="localBrowserTest" class="btn secondary" href="http://127.0.0.1:4781/" target="_blank" rel="noopener noreferrer">打开本地网页测试</a><label class="check-row" style="margin-top:12px"><input id="browserTestApproved" type="checkbox">我已在本地网页测试通过当前样机</label></div><div class="grid"><label>状态<select id="status"><option value="DRAFT">草稿</option><option value="READY">待发布</option><option value="PUBLISHED">已发布</option><option value="ARCHIVED">已下架</option></select></label><label>支付平台<select id="purchaseProvider"><option value="NONE">暂无</option><option value="PADDLE">Paddle</option><option value="CREEM">Creem</option><option value="LEMONSQUEEZY">Lemon Squeezy</option><option value="ETSY" data-etsy-only>Etsy</option><option value="OTHER">其他</option></select></label><label>支付平台商品 ID（可选）<input id="providerProductId" placeholder="例如 prod_… 或 pri_…"></label><label>销售链接（可选）<input id="purchaseUrl" type="url" placeholder="仅外部结账链接需要填写"></label><label>价格（美元）<input id="priceUsd" type="number" min="0" step="0.01" value="2.00"></label><label>分辨率<input id="resolution" value="2000 × 2000"></label><label>时长（秒）<input id="durationSeconds" type="number" min="1" step="1" value="10"></label><label>支持平台<input id="supportedPlatforms" value="Browser"></label><label class="check-row"><input id="isFree" type="checkbox">这是免费视频样机</label><label class="check-row"><input id="webAssetsUploaded" type="checkbox" disabled>网站预览已上传到 Cloudflare</label></div><div class="actions"><label>免费静态版状态<select id="staticPublicationStatus"><option value="draft">未发布</option><option id="staticPublishedOption" value="published" disabled>发布免费静态版（官网入口待接入）</option><option value="unpublished">下架免费静态版</option></select></label><button class="btn primary" id="saveStatus">保存发布状态</button><button class="btn secondary" id="validate">检查所有 SKU 与数据</button></div><div id="publishProgress" class="publish-progress" role="status" aria-live="polite" hidden><strong id="publishProgressTitle"></strong><small id="publishElapsed"></small><a id="websiteBuildLink" href="#" target="_blank" rel="noopener noreferrer" hidden>查看网站构建记录</a><ol id="publishProgressSteps"></ol></div><div class="actions"><button class="btn secondary previous">上一步</button></div><div id="step4Message" class="notice" hidden></div></section>
++<section class="panel" data-step="4"><h2>5. 确认发布状态</h2><p class="lead">确认素材状态并同步到独立站。新样机先在本地网页完成测试，再发布到官网。</p><div class="suggestion"><strong>上线前网页测试</strong><p class="small">打开当前样机的本地测试页，上传自己的贴图，检查预览、拖动方向、视频播放及五张静帧。</p><a id="localBrowserTest" class="btn secondary" href="http://127.0.0.1:4781/" target="_blank" rel="noopener noreferrer">打开本地网页测试</a><label class="check-row" style="margin-top:12px"><input id="browserTestApproved" type="checkbox">我已在本地网页测试通过当前样机</label></div><div class="grid"><label>状态<select id="status"><option value="DRAFT">草稿</option><option value="READY">待发布</option><option value="PUBLISHED">已发布</option><option value="ARCHIVED">已下架</option></select></label><label>支付平台<select id="purchaseProvider"><option value="NONE">暂无</option><option value="PADDLE">Paddle</option><option value="CREEM">Creem</option><option value="LEMONSQUEEZY">Lemon Squeezy</option><option value="ETSY" data-etsy-only>Etsy</option><option value="OTHER">其他</option></select></label><label>支付平台商品 ID（可选）<input id="providerProductId" placeholder="例如 prod_… 或 pri_…"></label><label>销售链接（可选）<input id="purchaseUrl" type="url" placeholder="仅外部结账链接需要填写"></label><label>价格（美元）<input id="priceUsd" type="number" min="0" step="0.01" value="2.00"></label><label>分辨率<input id="resolution" value="2000 × 2000"></label><label>时长（秒）<input id="durationSeconds" type="number" min="1" step="1" value="10"></label><label>支持平台<input id="supportedPlatforms" value="Browser"></label><label class="check-row"><input id="isFree" type="checkbox">这是免费视频样机</label><label class="check-row"><input id="webAssetsUploaded" type="checkbox" disabled>网站预览已上传到 Cloudflare</label></div><details hidden id="seoFields" class="suggestion"><summary>静态版示例与 SEO 文案 · 发布时确认</summary><p id="seoVersion"></p><img id="seoPreview" width="180" height="180" alt="选定静帧"><div class="grid"><label>展示名称<textarea id="seo_name" rows="3"></textarea></label><label>SEO Title<textarea id="seo_title" rows="3"></textarea></label><label>Meta Description<textarea id="seo_meta" rows="3"></textarea></label><label>H1<textarea id="seo_h1" rows="3"></textarea></label><label>商品简介<textarea id="seo_description" rows="3"></textarea></label><label>示例图 Alt<textarea id="seo_alt" rows="3"></textarea></label></div></details><div class="actions"><label>免费静态版状态<select id="staticPublicationStatus"><option value="draft">未发布</option><option id="staticPublishedOption" value="published" disabled>发布免费静态版（官网入口待接入）</option><option value="unpublished">下架免费静态版</option></select></label><button class="btn primary" id="saveStatus">保存发布状态</button><button class="btn secondary" id="validate">检查所有 SKU 与数据</button></div><div id="publishProgress" class="publish-progress" role="status" aria-live="polite" hidden><strong id="publishProgressTitle"></strong><small id="publishElapsed"></small><a id="websiteBuildLink" href="#" target="_blank" rel="noopener noreferrer" hidden>查看网站构建记录</a><ol id="publishProgressSteps"></ol></div><div class="actions"><button class="btn secondary previous">上一步</button></div><div id="step4Message" class="notice" hidden></div></section>
+ 
+ <section class="panel" data-step="5"><h2>访问、渠道与下载统计</h2><p class="lead">访问数据来自 GA4，购买与下载来自网站服务。PV 是浏览次数，UV 是 GA4 识别的独立用户数，不是独立 IP 数。常规访问报表可能延迟 24–48 小时。</p><div class="actions"><label>访问统计时间范围<select id="webAnalyticsDays"><option value="1">今天</option><option value="7" selected>最近 7 天（含今天）</option><option value="30">最近 30 天（含今天）</option></select></label><button class="btn primary" id="refreshAnalytics" type="button">刷新统计</button></div><div id="webAnalyticsMessage" class="notice" role="status" aria-live="polite" hidden></div><div class="analytics-summary"><div class="analytics-card"><small>页面浏览量 PV</small><strong id="webPV">—</strong></div><div class="analytics-card"><small>独立访客 UV（GA4 用户）</small><strong id="webUV">—</strong></div><div class="analytics-card"><small>访问次数（会话）</small><strong id="webSessions">—</strong></div></div><h3 style="margin-top:24px">来源渠道（包含搜索、社交、引荐和直接访问）</h3><div class="analytics-table-wrap"><table class="analytics-table"><thead><tr><th>来源 / 媒介</th><th>推广活动</th><th>会话</th><th>访客</th><th>PV</th></tr></thead><tbody id="webChannels"><tr><td colspan="5" class="analytics-empty">待读取 GA4 报表。</td></tr></tbody></table></div><h3 style="margin-top:24px">访问页面路径</h3><div class="analytics-table-wrap"><table class="analytics-table"><thead><tr><th>页面路径</th><th>PV</th><th>访客</th></tr></thead><tbody id="webPages"><tr><td colspan="3" class="analytics-empty">待读取 GA4 报表。</td></tr></tbody></table></div><h3 style="margin-top:24px">渠道 → 进入网站的页面</h3><div class="analytics-table-wrap"><table class="analytics-table"><thead><tr><th>来源 / 媒介</th><th>入口页面</th><th>会话</th></tr></thead><tbody id="webLandings"><tr><td colspan="3" class="analytics-empty">待读取 GA4 报表。</td></tr></tbody></table></div><p class="small">路径表显示被浏览的页面及入口分布，不代表单个访客逐步浏览的完整轨迹。渠道和页面间的访客可能重复，不应逐行相加作为总访客数。为保护隐私，路径不展示网址查询参数。</p><h3 style="margin-top:24px">每日访问趋势</h3><div class="analytics-table-wrap"><table class="analytics-table"><thead><tr><th>日期</th><th>PV</th><th>访客</th><th>会话</th></tr></thead><tbody id="webDaily"><tr><td colspan="4" class="analytics-empty">待读取 GA4 报表。</td></tr></tbody></table></div><p class="small">此表只显示 GA4 已处理且有记录的日期；缺少某一天，不能据此断定当天零访问，更不能当作零 IP。文件请求由另一套系统统计，日期与人数不应直接对比。</p><h3 style="margin-top:32px">购买与下载（下方保持各自累计 / 7 天 / 30 天口径，不受上方日期筛选影响）</h3><div id="analyticsMessage" class="notice" hidden></div><div class="analytics-summary"><div class="analytics-card"><small>累计文件请求</small><strong id="analyticsDownloads">—</strong></div><div class="analytics-card"><small>独立购买订单</small><strong id="analyticsPurchases">—</strong></div><div class="analytics-card"><small>最近 7 天文件请求</small><strong id="analytics7d">—</strong></div></div><h3>推广渠道带来的购买</h3><div class="analytics-table-wrap"><table class="analytics-table"><thead><tr><th>来源</th><th>媒介</th><th>活动</th><th>购买订单</th><th>涉及商品</th></tr></thead><tbody id="channelRows"><tr><td colspan="5" class="analytics-empty">新订单产生后显示渠道数据。</td></tr></tbody></table></div><h3 style="margin-top:28px">商品文件请求表现</h3><p class="small">仅统计下载链接触发的有效 GET 文件请求，不代表独立访客或文件完整传输；发布商品、改为免费本身不会计数。免费请求与付费请求分别列出。</p><div class="analytics-table-wrap"><table class="analytics-table"><thead><tr><th>商品 SKU</th><th>总请求</th><th>免费请求</th><th>付费请求</th><th>独立付费订单</th><th>重复付费请求</th><th>7 天请求</th><th>30 天请求</th><th>最近请求</th></tr></thead><tbody id="analyticsRows"><tr><td colspan="9" class="analytics-empty">点击“刷新统计”读取 Cloudflare 数据。</td></tr></tbody></table></div></section>
+ 
+@@ -454,7 +454,38 @@ $('inlineStaticEnabled').onchange=async()=>{try{await action('save',{sku:current
+ async function recordInlineStatic(){if(!$('inlineStaticEnabled').checked)return;const editor=$('inlineStaticEditor');if(editor.hidden||typeof editor.contentWindow.recordSelection!=='function')throw Error('请先加载并选择静帧，再继续。');await editor.contentWindow.recordSelection();}
+ async function buildInlineStatic(){if(!$('inlineStaticEnabled').checked)return;await recordInlineStatic();const response=await fetch('/api/static-build?sku='+encodeURIComponent(currentSku),{method:'POST'});const result=await response.json();if(!response.ok)throw Error(result.error);$('inlineStaticMessage').textContent='第 '+result.frame+' 帧静态素材已随商品素材生成，仅保存在本地。';}
+ 
+-function showProduct(){const p=selected();if(!p)return;renderPublicationMode();refreshInlineStatic(p.sku);$('staticPublicationStatus').value=p.staticMockup?.status||'draft';for(const name of productFields)$('p_'+name).value=p[name]||'';for(const name of observedFields)$('o_'+name).value=p.content?.observations?.[name]||p[name]||'';for(const name of contentFields)$('c_'+name).value=Array.isArray(p.content?.[name])?p.content[name].join(', '):p.content?.[name]||'';$('status').value=p.status;$('purchaseProvider').value=p.purchaseProvider||(p.etsyUrl?'ETSY':'NONE');$('providerProductId').value=p.providerProductId||'';$('purchaseUrl').value=p.purchaseUrl||p.etsyUrl||'';$('priceUsd').value=p.priceUsd??2;$('resolution').value=p.resolution||'2000 × 2000';$('durationSeconds').value=p.durationSeconds??10;$('supportedPlatforms').value=p.supportedPlatforms||'Browser';$('isFree').checked=!!p.isFree;$('browserTestApproved').checked=!!p.browserTestApproved;$('localBrowserTest').href=`http://127.0.0.1:4781/composer/?sku=${encodeURIComponent(p.sku)}`;updatePriceControl();$('sampleUrl').value=p.sampleUrl||'';$('webAssetsUploaded').checked=!!p.webAssetsUploaded;const prepared=!!(p.thumbnailPath&&p.previewPath);$('uploadR2').disabled=!prepared;$('uploadR2').textContent=p.webAssetsUploaded?'已上传 · 重新上传':'上传网站素材';document.querySelector('.panel[data-step="3"] .next').disabled=!p.webAssetsUploaded;$('fileSummary').textContent=prepared?p.webAssetsUploaded?'网站展示素材与购买后下载文件均已上传；可以点击“下一步”。':'素材已经生成完成，请点击“上传网站素材”；上传成功后才可进入下一步。':'尚未生成当前商品的网站素材。'}
++const seoLabels={name:"展示名称",title:"SEO Title",meta:"Meta Description",h1:"H1",description:"商品简介",alt:"示例图 Alt"};
++function fillSeo(p){
++ const s=p.staticMockup, c=s?.pending||s, panel=$('seoFields');
++ panel.hidden=!s?.enabled;
++ if(panel.hidden)return;
++ const token=p.sku+':'+c.assetVersion;
++ if(panel.dataset.token===token)return;
++ panel.dataset.token=token;
++ const current=s.seo && s.seo.assetVersion===c.assetVersion?s.seo:null;
++ const base=(p.content?.websiteName||p.displayName||p.sku).replace(/video mockup/ig,'Mockup').replace(/^free /i,'');
++ const name="Free "+base;
++ const suggestion=current||{name,title:name+' | LeeMockups',h1:name,
++  meta:'Add your artwork to this '+base+' and download a free 2000 × 2000 PNG without a watermark.',
++  description:'Preview your design on this '+base+' before downloading your image.',alt:base+' with sample artwork'};
++ $('seoVersion').textContent=p.sku+' · 第 '+(c.frame||'—')+' 帧 · /free-mockups/'+p.sku+'/ ↔ /mockup/'+p.sku+'/';
++ $('seoPreview').hidden=!c.frame;
++ if(c.frame)$('seoPreview').src='/static-preview/'+p.sku+'/'+c.frame+'/thumbnail.png';
++ for(const key of Object.keys(seoLabels))$('seo_'+key).value=suggestion[key];
++}
++function reviewedSeo(p){
++ const c=p.staticMockup?.pending||p.staticMockup;
++ if(!c?.uploaded || $('seoFields').dataset.token!==p.sku+':'+c.assetVersion)throw Error('请先上传并核对选定静帧。');
++ const draft={sku:p.sku,assetVersion:c.assetVersion,frame:c.frame};
++ for(const key of Object.keys(seoLabels)){
++  draft[key]=$('seo_'+key).value.trim();
++  if(!draft[key])throw Error('请填写'+seoLabels[key]);
++ }
++ if(!confirm('确认发布第 '+c.frame+' 帧及以下英文文案？\n\n'+Object.keys(seoLabels).map(k=>seoLabels[k]+' · '+draft[k]).join('\n')))throw Error('已取消，未发布。');
++ return {...draft,reviewed:true};
++}
++
++function showProduct(){const p=selected();if(!p)return;renderPublicationMode();refreshInlineStatic(p.sku);fillSeo(p);$('staticPublicationStatus').value=p.staticMockup?.status||'draft';for(const name of productFields)$('p_'+name).value=p[name]||'';for(const name of observedFields)$('o_'+name).value=p.content?.observations?.[name]||p[name]||'';for(const name of contentFields)$('c_'+name).value=Array.isArray(p.content?.[name])?p.content[name].join(', '):p.content?.[name]||'';$('status').value=p.status;$('purchaseProvider').value=p.purchaseProvider||(p.etsyUrl?'ETSY':'NONE');$('providerProductId').value=p.providerProductId||'';$('purchaseUrl').value=p.purchaseUrl||p.etsyUrl||'';$('priceUsd').value=p.priceUsd??2;$('resolution').value=p.resolution||'2000 × 2000';$('durationSeconds').value=p.durationSeconds??10;$('supportedPlatforms').value=p.supportedPlatforms||'Browser';$('isFree').checked=!!p.isFree;$('browserTestApproved').checked=!!p.browserTestApproved;$('localBrowserTest').href=`http://127.0.0.1:4781/composer/?sku=${encodeURIComponent(p.sku)}`;updatePriceControl();$('sampleUrl').value=p.sampleUrl||'';$('webAssetsUploaded').checked=!!p.webAssetsUploaded;const prepared=!!(p.thumbnailPath&&p.previewPath);$('uploadR2').disabled=!prepared;$('uploadR2').textContent=p.webAssetsUploaded?'已上传 · 重新上传':'上传网站素材';document.querySelector('.panel[data-step="3"] .next').disabled=!p.webAssetsUploaded;$('fileSummary').textContent=prepared?p.webAssetsUploaded?'网站展示素材与购买后下载文件均已上传；可以点击“下一步”。':'素材已经生成完成，请点击“上传网站素材”；上传成功后才可进入下一步。':'尚未生成当前商品的网站素材。'}
+ async function action(action,fields={}){const response=await fetch(`/api/action?_=${Date.now()}`,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','Cache-Control':'no-store','Pragma':'no-cache'},body:JSON.stringify({action,...fields})});const body=await response.json();if(!response.ok)throw Error(body.error);return body.result}
+ async function loadPricingSettings(){const pricing=await action('pricingSettings');$('regularPriceLabel').textContent=`$${pricing.regularPriceUsd.toFixed(2)}`;$('launchPriceLabel').textContent=`$${pricing.launchPriceUsd.toFixed(2)}`;$('launchActive').checked=pricing.launchActive;$('launchActive').disabled=pricing.launchPriceUsd>=pricing.regularPriceUsd;return pricing}
+ $('applyLaunchPricing').onclick=async()=>{const active=$('launchActive').checked,button=$('applyLaunchPricing');if(!confirm(active?'确定为所有 Creem 付费样机启用 Launch Special？结账将按优惠价收费。':'确定结束 Launch Special？所有 Creem 付费样机将恢复原价，结账也不再使用优惠码。'))return;button.disabled=true;button.textContent='正在同步价格与网站…';const started=Date.now();let timer;const status=text=>showMessage('pricingMessage',`${text}（已用 ${Math.floor((Date.now()-started)/1000)} 秒）`);try{status('正在切换 Creem 结账价格、更新网站商品目录');timer=setInterval(()=>status('正在切换 Creem 结账价格、更新网站商品目录'),1000);const result=await action('applyLaunchPricing',{launchActive:active});clearInterval(timer);await load(currentSku);if(!result.catalog?.seoBuild?.requested)throw Error(`网站重建未启动：${result.catalog?.seoBuild?.error||'请检查 GitHub 授权。'}`);timer=setInterval(()=>status('网站正在重新生成价格与优惠标签'),1000);const deadline=Date.now()+6*60*1000;let complete=false;while(Date.now()<deadline){const build=await action('websiteBuildStatus',{requestedAt:result.catalog.seoBuild.requestedAt});if(build.state==='success'){complete=true;break}if(build.state==='failed')throw Error(`网站部署失败：${build.phase}`);await new Promise(resolve=>setTimeout(resolve,5000))}if(!complete)throw Error('网站部署超过 6 分钟仍未确认完成。');showMessage('pricingMessage',active?'Launch Special 已启用：网站与 Creem 结账均使用优惠价。':'Launch Special 已结束：网站与 Creem 结账均恢复原价。');await loadPricingSettings()}catch(error){showMessage('pricingMessage',`${error.message}。如果 Creem 已切换但网站尚未完成，请重试此按钮，不要手动修改单个商品价格。`,true);await loadPricingSettings().catch(()=>{})}finally{clearInterval(timer);button.disabled=false;button.textContent='应用到全部付费商品'}};
+@@ -501,6 +532,9 @@ $('saveStatus').onclick=async()=>{
+   try{
+     const fields={...((selected()?.staticMockup?.enabled||selected()?.staticMockup?.status==='published')?{staticStatus:$('staticPublicationStatus').value}:{}),purchaseProvider,providerProductId,purchaseUrl,priceUsd:$('priceUsd').value,resolution:$('resolution').value,durationSeconds:$('durationSeconds').value,supportedPlatforms:$('supportedPlatforms').value,isFree,sampleUrl:$('sampleUrl').value,webAssetsUploaded:$('webAssetsUploaded').checked,browserTestApproved:$('browserTestApproved').checked};
+     const plan=makePublicationPlan({mode:publicationMode,product:selected(),videoFields:{status,...fields},staticStatus:$('staticPublicationStatus').value});
++    if(plan.saveFields.staticStatus==='published' && (plan.staticOnly || selected().staticMockup?.pending || selected().staticMockup?.status!=='published')){
++      const seo=reviewedSeo(selected());plan.saveFields.staticSeo=seo;fields.staticSeo=seo;
++    }
+     let creemResult=null;
+     if(plan.staticOnly){await runStage(()=>action('save',{sku,fields:plan.saveFields}));}
+     else if(needsCreem){
+diff --git a/publisher/static-seo.mjs b/publisher/static-seo.mjs
+new file mode 100644
+index 0000000..f2b9b8a
+--- /dev/null
++++ b/publisher/static-seo.mjs
+@@ -0,0 +1,19 @@
++const labels = ["name","title","meta","h1","description","alt"];
++export function approveStaticSeo(input, candidate, sku, products) {
++  if (!candidate?.uploaded || !candidate.assetVersion || input?.assetVersion !== candidate.assetVersion ||
++      input?.sku !== sku || input.frame !== candidate.frame || input.reviewed !== true) {
++    throw Error("请核对当前静帧的 SEO 文案后再发布。");
++  }
++  const result={assetVersion:candidate.assetVersion};
++  for (const key of labels) {
++    const raw=input[key];
++    if(typeof raw!=="string" || !raw.trim() || raw.length>500 || /[<>]/.test(raw))
++      throw Error("请填写有效的静态样机文案："+key);
++    const text=raw.trim().replace(/\s+/g," ");
++    if(products.some(p=>p.sku!==sku && p.staticMockup?.status==="published" &&
++      p.staticMockup.seo?.[key]?.trim().toLowerCase()===text.toLowerCase()))
++      throw Error("与已有静态样机重复，请按画面修改："+key);
++    result[key]=text;
++  }
++  return result;
++}
+diff --git a/publisher/static-seo.test.mjs b/publisher/static-seo.test.mjs
+new file mode 100644
+index 0000000..0af4fc8
+--- /dev/null
++++ b/publisher/static-seo.test.mjs
+@@ -0,0 +1,17 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {approveStaticSeo} from './static-seo.mjs';
++import {publicStaticMetadata,publishStaticState,stageStaticUpload} from './static-assets.mjs';
++test('staging keeps previous public frame until review, rejects stale and duplicate submissions',()=>{
++ const sku='LM-VM-SHI-111',previous={enabled:true,status:'published',uploaded:true,frame:7,assetVersion:'old',manifestPath:'old/manifest.json'};
++ const next=stageStaticUpload(previous,{manifest:{frame:90,sourceHash:'test'},version:'next',prefix:'next'});
++ assert.equal(publicStaticMetadata({staticMockup:next}).frame,7);
++ const state=publishStaticState(next,{frame:90,sourceHash:'test'});
++ const draft={name:'Test',title:'Test PNG',meta:'Free PNG',description:'Test tee',alt:'Gray shirt',h1:'Gray tee',sku,frame:90,reviewed:true,assetVersion:'next'};
++ for(const bad of [{reviewed:false},{frame:91},{assetVersion:'old'},{sku:'LM-VM-SHI-222'},{title:''}])
++   assert.throws(()=>approveStaticSeo({...draft,...bad},state,sku,[]));
++ state.seo=approveStaticSeo(draft,state,sku,[]);
++ assert.throws(()=>approveStaticSeo(draft,state,sku,[{sku:'other',staticMockup:state}]));
++ assert.equal(publicStaticMetadata({staticMockup:state}).seo.alt,draft.alt);
++ assert.equal(publicStaticMetadata({staticMockup:{...state,status:'unpublished'}}),undefined);
++});

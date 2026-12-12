@@ -11,6 +11,7 @@ export function presentVideo(product:CatalogProduct) {
 }
 export function stillCopy(product:CatalogProduct) {
   const s = product.staticMockup!;
+  if(s.seo && s.seo.assetVersion===s.assetVersion)return s.seo;
   const key = product.sku+"-"+s.assetVersion;
   const name = "Free "+product.name.replace(/Video (Mockup|Demo)/gi,"Mockup");
   return copy.still[key as keyof typeof copy.still] ?? {

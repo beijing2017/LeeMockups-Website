@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { crumbs, ld } from "@/lib/search-metadata";
 import { videoCopy } from "@/lib/scene-copy";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -72,8 +73,17 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
       availability: "https://schema.org/InStock",
     } : undefined,
   };
+  const published=product.previewPublishedAt;
+  const video = published && /^\d{4}-\d{2}-\d{2}T/.test(published) && Date.parse(published)<=Date.now()
+    && product.previewPath === "mockups/"+sku+"/"+sku+"-preview.webm" ? {
+      "@context":"https://schema.org","@type":"VideoObject",name:product.name,
+      description:videoCopy(product)?.motion || description,uploadDate:published,
+      thumbnailUrl:catalogAssetBase+"/"+product.thumbnailPath,contentUrl:catalogAssetBase+"/"+product.previewPath
+    }:undefined;
   return <main className="mockup-product-page">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{__html:ld(crumbs("Video Mockups","/mockups/",product.name,url))}}/>
+    {video && <script type="application/ld+json" dangerouslySetInnerHTML={{__html:ld(video)}}/>}
     <SiteNav current="mockups" />
     <MockupDetailClient sku={sku} initialProduct={product} initialFreeSample={sameCategory.find((item) => item.isFree) || catalog.find((item) => item.isFree)} />
     <section className="related-mockups shell" aria-labelledby="related-mockups-title">

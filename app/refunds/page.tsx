@@ -1,8 +1,11 @@
+import { social } from "@/lib/search-metadata";
 import type { Metadata } from "next";
 import { SiteNav } from "@/components/site-nav";
 import { PolicyLinks } from "@/components/policy-links";
 
-export const metadata: Metadata = { title: "Refund Policy", description: "Refund eligibility and request instructions for LeeMockups digital products.", alternates: { canonical: "/refunds/" } };
+export const metadata: Metadata = { title: { absolute: "LeeMockups Refund Policy" },
+  description: "Check the refund terms for digital mockup purchases and find out how to get help with an order.",
+  ...social("LeeMockups Refund Policy", "Check the refund terms for digital mockup purchases and find out how to get help with an order.", "/refunds/"), alternates: { canonical: "/refunds/" } };
 
 export default function RefundsPage() {
   return <main className="legal-page"><SiteNav /><article className="legal-shell shell">

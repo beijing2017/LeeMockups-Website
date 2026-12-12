@@ -1,3 +1,4 @@
+import {social} from "@/lib/search-metadata";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -22,6 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const config = getMockupCategories(products).find(({ slug }) => slug === category);
   if (!config) return {};
   return {
+    ...social(config.title,config.description,"/mockups/"+category+"/"),
     title: config.title,
     description: config.description,
     alternates: { canonical: `/mockups/${category}/` },

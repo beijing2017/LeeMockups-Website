@@ -1,3 +1,4 @@
+import {social} from "@/lib/search-metadata";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { SiteNav } from "@/components/site-nav";
@@ -8,7 +9,8 @@ import { getSeoCatalogData } from "@/lib/catalog-seo";
 export const metadata: Metadata = {
   title: {absolute:"Video Mockups for T-Shirts, Mugs and Wall Art | LeeMockups"},
   description: "Choose a scene for your design. Each $4.99 video mockup gives you a 10-second MP4 and five matching 2000 × 2000 stills. Free demos are available.",
-  alternates: { canonical: "/mockups/" },
+  ...social("Video Mockups for T-Shirts, Mugs and Wall Art | LeeMockups","Choose a scene for your design. Each $4.99 video mockup gives you a 10-second MP4 and five matching 2000 × 2000 stills. Free demos are available.","/mockups/"),
+    alternates: { canonical: "/mockups/" },
 };
 
 export default async function MockupsPage() {

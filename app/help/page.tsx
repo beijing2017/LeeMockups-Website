@@ -1,3 +1,4 @@
+import { social } from "@/lib/search-metadata";
 import Image from "next/image";
 import Link from "next/link";
 import { FileImage, HelpCircle, KeyRound, Play, ShieldCheck } from "lucide-react";
@@ -17,8 +18,9 @@ const faqs = [
 ];
 
 export const metadata = {
-  title: "Help & First Steps — LeeMockups",
-  description: "Learn how to make video mockups online, add artwork, and save your finished video and still images.",
+  title: { absolute: "LeeMockups Help with Uploads, Purchases and Downloads" },
+  description: "Find answers about artwork files, browser support, saved purchases and downloading your finished mockup.",
+  ...social("LeeMockups Help with Uploads, Purchases and Downloads", "Find answers about artwork files, browser support, saved purchases and downloading your finished mockup.", "/help/"),
   alternates: { canonical: "/help/" },
 };
 
