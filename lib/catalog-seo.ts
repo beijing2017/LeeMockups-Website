@@ -20,7 +20,7 @@ export type CatalogProduct = {
   resolution?: string;
   durationSeconds?: number;
   isFree?: boolean;
-  staticMockup?: { status: string; frame: number; assetVersion: string; manifestPath: string; thumbnailPath?: string; width: number; height: number; format: string; watermark: boolean };
+  staticMockup?: { status: string; frame: number; assetVersion: string; manifestPath: string; thumbnailPath?: string; previewPath?: string; width: number; height: number; format: string; watermark: boolean };
   sampleUrl?: string;
   supportedPlatforms?: string;
   includedFiles?: string[];
