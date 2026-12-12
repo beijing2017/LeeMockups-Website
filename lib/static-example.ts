@@ -1,0 +1,14 @@
+import type { CatalogProduct } from "./catalog-seo";
+import examples from "./example-alt.json";
+
+// Never carry the previous image over to a different approved frame.
+export function staticExample(product: CatalogProduct) {
+  const s = product.staticMockup!;
+  const key = product.sku + "-" + s.assetVersion;
+  const alt = (examples as Record<string,string>)[key];
+  if (alt) return {alt, small: "/examples/"+key+"-640.webp", large: "/examples/"+key+"-1200.webp"};
+  const root = "https://downloads.leemockups.com/static-mockups/"+product.sku+"/"+s.assetVersion+"/";
+  const small = root + (s.thumbnailPath?.endsWith(".webp") ? "thumbnail.webp" : "thumbnail.png");
+  return {alt: product.name.replace(/Video Mockup/gi,"Static Mockup"), small,
+    large: s.previewPath?.endsWith("/preview.webp") ? root+"preview.webp" : small};
+}
