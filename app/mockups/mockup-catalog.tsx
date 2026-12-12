@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { presentVideo, videoCopy } from "@/lib/scene-copy";
 import Link from "next/link";
 import { resolveCommerce } from "@/lib/commerce";
 import type { CatalogProduct } from "@/lib/catalog-seo";
@@ -17,7 +18,7 @@ export function ProductCard({ product, seoReady }: { product: Product; seoReady:
   const stop = () => { const video = videoRef.current; if (video) { video.pause(); video.currentTime = 0; } };
   return <Link className="mockup-card-link" href={seoReady?`/mockup/${encodeURIComponent(product.sku)}/`:`/mockup/?sku=${encodeURIComponent(product.sku)}`} aria-label={`View ${product.name} details`}><article className="mockup-card">
     <div className="mockup-card-image" onMouseEnter={play} onMouseLeave={stop} onFocus={play} onBlur={stop} onContextMenu={(event) => event.preventDefault()} tabIndex={0}>
-      <img src={`${assetBase}/${product.thumbnailPath}?v=${encodeURIComponent(product.assetVersion || "1")}`} alt={product.name} loading="lazy" draggable={false} />
+      <img src={`${assetBase}/${product.thumbnailPath}?v=${encodeURIComponent(product.assetVersion || "1")}`} alt={videoCopy(product)?.alt||product.name} loading="lazy" draggable={false} />
       <video ref={videoRef} muted loop playsInline preload="metadata" controlsList="nodownload noremoteplayback" disablePictureInPicture draggable={false} onContextMenu={(event) => event.preventDefault()} poster={`${assetBase}/${product.thumbnailPath}?v=${encodeURIComponent(product.assetVersion || "1")}`} aria-label={`${product.name} animated preview`}><source src={`${assetBase}/${product.previewPath}?v=${encodeURIComponent(product.assetVersion || "1")}`} type="video/webm" /></video>
       <span className="mockup-video-guard" aria-hidden="true" />
     </div>
@@ -51,7 +52,7 @@ function interleaveCategories(products: Product[], categories: string[]): Produc
 
 export function MockupCatalog({ seoSkus, initialProducts, initialHomeFeaturedSkus, previewLimit, categoryGroup }: { seoSkus: string[]; initialProducts: Product[]; initialHomeFeaturedSkus: string[]; previewLimit?: number; categoryGroup?: string }) {
   const [products, setProducts] = useState<Product[]>(initialProducts), [homeFeaturedSkus, setHomeFeaturedSkus] = useState<string[]>(initialHomeFeaturedSkus), [loading, setLoading] = useState(initialProducts.length === 0), [failed, setFailed] = useState(false);
-  useEffect(() => { fetch(`${assetBase}/catalog/products.json`, { cache: "no-store" }).then((response) => { if (!response.ok) throw new Error(); return response.json(); }).then((data) => { setProducts(Array.isArray(data?.products) ? data.products.map((product: Product) => ({ ...product, assetVersion: data.updatedAt })) : []); setHomeFeaturedSkus(Array.isArray(data?.homeFeaturedSkus) ? [...new Set<string>(data.homeFeaturedSkus.filter((sku: unknown): sku is string => typeof sku === "string"))].slice(0, 8) : []); }).catch(() => { if (!initialProducts.length) setFailed(true); }).finally(() => setLoading(false)); }, [initialProducts.length]);
+  useEffect(() => { fetch(`${assetBase}/catalog/products.json`, { cache: "no-store" }).then((response) => { if (!response.ok) throw new Error(); return response.json(); }).then((data) => { setProducts(Array.isArray(data?.products) ? data.products.map((product: Product) => presentVideo({ ...product, assetVersion:data.updatedAt })) : []); setHomeFeaturedSkus(Array.isArray(data?.homeFeaturedSkus) ? [...new Set<string>(data.homeFeaturedSkus.filter((sku: unknown): sku is string => typeof sku === "string"))].slice(0, 8) : []); }).catch(() => { if (!initialProducts.length) setFailed(true); }).finally(() => setLoading(false)); }, [initialProducts.length]);
   const categoryProducts = categoryGroup ? products.filter((product) => matchesMockupCategory(product, categoryGroup)) : products;
   const categoryCodes = useMemo(() => [...new Set(categoryProducts.map((product) => product.category).filter(Boolean))].sort((a, b) => (categoryPriority[a] ?? 99) - (categoryPriority[b] ?? 99) || a.localeCompare(b)), [categoryProducts]);
   const categories = useMemo(() => getMockupCategories(products), [products]);

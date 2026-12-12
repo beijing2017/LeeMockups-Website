@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { videoCopy } from "@/lib/scene-copy";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteNav } from "@/components/site-nav";
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ sku: stri
   const product = (await getSeoCatalog()).find((item) => item.sku === sku);
   if (!product) return { title: "Mockup not found", robots: { index: false } };
   const title = `${product.name} | LeeMockups`;
-  const description = product.description || `Create a ${product.name.toLowerCase()} with your design in LeeMockups.`;
+  const description = videoCopy(product)?.meta || product.description || `Create a ${product.name.toLowerCase()} with your design in LeeMockups.`;
   const url = productUrl(sku);
   const image = `${catalogAssetBase}/${product.thumbnailPath}`;
   return {
@@ -76,7 +77,7 @@ export default async function ProductPage({ params }: { params: Promise<{ sku: s
     <SiteNav current="mockups" />
     <MockupDetailClient sku={sku} initialProduct={product} initialFreeSample={sameCategory.find((item) => item.isFree) || catalog.find((item) => item.isFree)} />
     <section className="related-mockups shell" aria-labelledby="related-mockups-title">
-      <div className="related-mockups-heading"><div><span className="mockup-section-kicker">EXPLORE MORE</span><h2 id="related-mockups-title">More {categoryLabel} video mockups</h2><p>Compare scenes for your print-on-demand listings on Etsy, Shopify, or your own store.</p></div><Link href={categoryLink.href}>{categoryLink.label} →</Link></div>
+      <div className="related-mockups-heading"><div><span className="mockup-section-kicker">EXPLORE MORE</span><h2 id="related-mockups-title">More {categoryLabel} video mockups</h2><p>{relatedProducts[0] ? <>Compare with <Link href={productUrl(relatedProducts[0].sku)}>{relatedProducts[0].name}</Link>.</> : "Explore the collection."}</p></div><Link href={categoryLink.href}>{categoryLink.label} →</Link></div>
       {relatedProducts.length > 0 && <div className="mockup-grid">{relatedProducts.map((item) => <ProductCard product={item} seoReady key={item.sku} />)}</div>}
     </section>
     <footer className="legal-footer shell"><strong>LeeMockups</strong><PolicyLinks /><span>© 2026 LeeMockups</span></footer>

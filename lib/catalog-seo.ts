@@ -1,3 +1,4 @@
+import { presentVideo } from "./scene-copy";
 import { siteUrl } from "@/lib/site-url";
 
 export const catalogAssetBase = "https://downloads.leemockups.com";
@@ -42,7 +43,7 @@ export function getSeoCatalogData(): Promise<SeoCatalog> {
     const products = catalog.products.filter((product: CatalogProduct) =>
       /^LM-VM-[A-Z]{3}-\d{3}$/.test(product.sku) &&
       Boolean(product.name && product.thumbnailPath && product.previewPath)
-    ).map((product: CatalogProduct) => ({ ...product, assetVersion: catalog.updatedAt }));
+    ).map((product: CatalogProduct) => presentVideo({ ...product, assetVersion: catalog.updatedAt }));
     const homeFeaturedSkus = Array.isArray(catalog.homeFeaturedSkus)
       ? [...new Set<string>(catalog.homeFeaturedSkus.filter((sku: unknown): sku is string => typeof sku === "string"))].slice(0, 8)
       : [];

@@ -11,8 +11,8 @@ import { featuredGuideSlugs, guideBySlug } from "@/lib/guides";
 import { MockupUpdates } from "@/components/mockup-updates";
 import { WorkflowDemo } from "@/components/workflow-demo";
 
-const homeTitle = "Product Mockups & Video Mockups | LeeMockups";
-const homeDescription = "Shop product mockups for T-shirts, mugs, posters, and picture frames. Add your artwork with the online mockup generator and download MP4 videos and matching still images.";
+const homeTitle = "Free Mockup & Video Mockup Generator | LeeMockups";
+const homeDescription = "Create professional product mockups online. Upload your designs to T-shirt, mug and frame mockups, download free images, or create stunning video mockups.";
 
 export const metadata: Metadata = {
   title: { absolute: homeTitle },
@@ -50,9 +50,9 @@ export default async function Home() {
       <section className="hero product-first-hero shell" id="top">
         <div className="hero-copy">
           <div className="eyebrow">Made for print-on-demand sellers</div>
-          <h1>Product Mockups <br /><em>for Your Designs</em></h1>
-          <p>Shop video mockups for your products, add your artwork online, <span className="hero-description-tail">and download MP4 videos and matching still images for your listings.</span></p>
-          <div className="hero-actions"><a className="button primary" href="/mockups/">Browse Video Mockups</a><a className="button hero-generator-button" href="/composer/">Mockup Generator</a></div>
+          <h1>Free Mockup &amp; <em>Video Mockup Generator</em></h1>
+          <p>Showcase your designs with professional product mockups. Upload your artwork, download free high-resolution images, or bring your designs to life with video.</p>
+          <div className="hero-actions"><a className="button primary" href="/free-mockups/">Explore Free Mockups</a><a className="button hero-generator-button" href="/mockups/">Explore Video Mockups</a></div>
         </div>
       </section>
 

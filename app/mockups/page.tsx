@@ -6,8 +6,8 @@ import { PolicyLinks } from "@/components/policy-links";
 import { getSeoCatalogData } from "@/lib/catalog-seo";
 
 export const metadata: Metadata = {
-  title: "Video Mockup Library for POD Sellers",
-  description: "Browse video mockups for T-shirts, mugs, posters, and picture frames. Add your artwork online and export product videos and stills for listings, stores, and social posts.",
+  title: {absolute:"Video Mockups for T-Shirts, Mugs and Wall Art | LeeMockups"},
+  description: "Choose a scene for your design. Each $4.99 video mockup gives you a 10-second MP4 and five matching 2000 × 2000 stills. Free demos are available.",
   alternates: { canonical: "/mockups/" },
 };
 
@@ -17,7 +17,7 @@ export default async function MockupsPage() {
   return <main className="mockups-page mockups-all-page">
     <SiteNav current="mockups" />
     <section className="mockups-hero">
-      <div className="shell mockups-hero-layout"><div className="mockups-hero-copy"><span className="mockups-eyebrow">LEEMOCKUPS COLLECTION</span><h1>Video Mockups<br />{" for POD Sellers"}</h1><p>Explore T-shirt, mug, poster, and picture frame video mockups. Create videos and still images for marketplace listings, your own storefront, and social promotion.</p></div><div className="mockups-hero-art" aria-hidden="true"><Image src="/mockup-library-hero.png" width={1200} height={1200} alt="" priority /></div></div>
+      <div className="shell mockups-hero-layout"><div className="mockups-hero-copy"><span className="mockups-eyebrow">LEEMOCKUPS COLLECTION</span><h1>Video Mockups for Your Store</h1><p>Choose a scene for your design. Each $4.99 video mockup gives you a 10-second MP4 and five matching 2000 × 2000 stills. Free demos are available.</p></div><div className="mockups-hero-art" aria-hidden="true"><Image src="/mockup-library-hero.png" width={1200} height={1200} alt="" priority /></div></div>
     </section>
     <MockupCatalog seoSkus={seoSkus} initialProducts={products} initialHomeFeaturedSkus={homeFeaturedSkus} />
     <section className="sales-channels shell" aria-labelledby="sales-channels-title">

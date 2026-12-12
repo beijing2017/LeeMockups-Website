@@ -11,15 +11,15 @@ export type MockupCategory = {
 const establishedCategories: Record<string, Omit<MockupCategory, "slug">> = {
   apparel: {
     label: "T-Shirt",
-    title: "T-Shirt Mockups for Print-on-Demand",
-    description: "Shop T-shirt mockups with animated scenes. Add your shirt design in the browser and export an MP4 video and matching stills for your product listings.",
-    intro: "Show your print-on-demand T-shirt designs in motion. Create product videos and still images for Etsy and eBay listings or stores built with Shopify and WooCommerce—without filming every item.",
+    title: "T-Shirt Mockups in Motion – Black and White Tees",
+    description: "Compare floating tees and shirts on hangers. Watch how folds affect your print before choosing a scene for your apparel listing.",
+    intro: "Compare floating tees and shirts on hangers. Watch how folds affect your print before choosing a scene for your apparel listing.",
   },
   mugs: {
     label: "Mug",
-    title: "Mug Mockups for Print-on-Demand",
-    description: "Shop mug mockups for your print-on-demand designs. Preview your artwork on a mug and export a product video and still images for your listings.",
-    intro: "Present your print-on-demand mug designs in motion. Make product videos and still images for Etsy and eBay listings or Shopify and WooCommerce stores—without a product shoot.",
+    title: "Mug Video Mockups for Coffee Cup Designs",
+    description: "See how a design wraps around a mug. Compare black and white mugs in studio light, home interiors and seasonal settings.",
+    intro: "See how a design wraps around a mug. Compare black and white mugs in studio light, home interiors and seasonal settings.",
   },
 };
 
@@ -48,9 +48,9 @@ export function getMockupCategories(products: CatalogProduct[]): MockupCategory[
       categories.set(slug, {
         slug,
         label: "Poster & Frame",
-        title: "Poster & Picture Frame Mockups for Wall Art",
-        description: "Shop poster and picture frame mockups for prints and wall art. Add your artwork online and export a video and matching still images for your product listings.",
-        intro: "Preview posters, prints, and wall art in animated picture frame scenes. Add your artwork in the browser, then export an MP4 video and still images for your listings.",
+        title: "Poster and Picture Frame Video Mockups",
+    description: "Compare portrait and landscape prints in bedrooms, living rooms and studio scenes. See how light and distance change the look of your art.",
+    intro: "Compare portrait and landscape prints in bedrooms, living rooms and studio scenes. See how light and distance change the look of your art.",
       });
       continue;
     }
