@@ -1,3 +1,4 @@
+import { freeCategories } from "@/lib/free-categories";
 import {social} from "@/lib/search-metadata";
 import type { Metadata } from "next";
 import { SiteNav } from "@/components/site-nav";
@@ -18,10 +19,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function FreeMockupsPage() {
-  const { products } = await getSeoCatalogData();
+  const { products, opened } = await getSeoCatalogData();
   return <main className="mockups-page free-static-page"><SiteNav current="free-mockups" />
     <section className="free-static-heading shell"><span className="mockups-eyebrow">FREE STATIC MOCKUPS</span><h1>Free Static Mockups</h1><p>Choose a T-shirt or frame, add your design and download one 2000 × 2000 PNG without a watermark or sign-up.</p></section>
-    <FreeStaticCatalog products={products} />
+    <FreeStaticCatalog products={products} links={freeCategories(products,opened).map(({url,name})=>({url,name}))} />
     <footer className="shell"><a className="brand" href="/">LeeMockups</a><PolicyLinks /></footer>
   </main>;
 }

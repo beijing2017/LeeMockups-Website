@@ -3,7 +3,11 @@ import copy from "./scene-copy.json";
 
 export function videoCopy(product:CatalogProduct) {
   const c = copy.video[product.sku as keyof typeof copy.video];
-  return c && c.demo === !!product.isFree ? c : undefined;
+  if (!c || c.demo !== !!product.isFree) return undefined;
+  // Keep curated copy until the corresponding field is explicitly edited.
+  return {...c, name: product.publisherName ? product.name : c.name,
+    description: product.publisherDescription ? product.description : c.description,
+    meta: product.publisherDescription ? product.description : c.meta};
 }
 export function presentVideo(product:CatalogProduct) {
   const c = videoCopy(product);

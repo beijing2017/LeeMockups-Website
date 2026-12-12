@@ -1,0 +1,715 @@
+diff --git a/publisher/example-alt.json b/publisher/example-alt.json
+new file mode 100644
+index 0000000..d650c1b
+--- /dev/null
++++ b/publisher/example-alt.json
+@@ -0,0 +1,8 @@
++{
++  "LM-VM-SHI-001-419cadac457d6994ce1a4b2a": "A white crew neck floats above a soft shadow, with the hem sloping slightly to the right. LeeMockups artwork appears in the chest area.",
++  "LM-VM-SHI-002-60c45f0c6c5c53d925d79715": "A front-facing white T-shirt has a raised fold on the left against dark gray. LeeMockups artwork appears in the chest area.",
++  "LM-VM-SHI-003-854af5a24a4e66b5383f2f37": "A white tee hangs at a slight angle with a deep fold down the left side. LeeMockups artwork appears in the chest area.",
++  "LM-VM-SHI-004-75abae81066f24240756416f": "A white tee on a gray hanger faces forward with both sleeves visible and a nearly level hem. LeeMockups artwork appears in the chest area.",
++  "LM-VM-SHI-005-cfbdfc26e52c68251a5534c7": "A black T-shirt floats front-on against pale gray with a soft shadow underneath. LeeMockups artwork appears in the chest area.",
++  "LM-VM-FRA-012-78ad1831e5e64d1adfb79b68": "Diagonal leaf shadows cross a pale wood portrait frame on a white wall. LeeMockups artwork appears in the frame."
++}
+diff --git a/publisher/free-categories.json b/publisher/free-categories.json
+new file mode 100644
+index 0000000..64a4325
+--- /dev/null
++++ b/publisher/free-categories.json
+@@ -0,0 +1,47 @@
++[
++  {
++    "slug": "apparel",
++    "codes": [
++      "SHI",
++      "TSH"
++    ],
++    "established": true,
++    "name": "Free T-Shirt Mockups",
++    "h1": "Free T-Shirt Mockup Generator",
++    "title": "Free T-Shirt Mockup Generator",
++    "description": "Upload your artwork to a T-shirt mockup, adjust the print and download a free 2000 × 2000 PNG.",
++    "intro": "Choose a tee, position your artwork and download a full-size PNG without a watermark.",
++    "keyword": "free t-shirt mockup generator",
++    "minimum": 2,
++    "url": "/free-mockups/apparel/"
++  },
++  {
++    "slug": "mugs",
++    "codes": [
++      "MUG"
++    ],
++    "name": "Free Mug Mockups",
++    "h1": "Free Mug Mockups",
++    "title": "Free Mug Mockups for Custom Designs",
++    "description": "Preview artwork on a mug and download a free 2000 × 2000 PNG for your product listing. No sign-up required.",
++    "intro": "Check the placement of your logo or illustration on a mug before saving a free PNG.",
++    "keyword": "free mug mockups",
++    "minimum": 2,
++    "url": "/free-mockups/mugs/"
++  },
++  {
++    "slug": "frames",
++    "codes": [
++      "FRA",
++      "FRM"
++    ],
++    "name": "Free Frame Mockups",
++    "h1": "Free Picture Frame Mockups",
++    "title": "Free Frame Mockups for Prints and Wall Art",
++    "description": "See your artwork in a picture frame. Position your print online and save a free 2000 × 2000 PNG with no watermark.",
++    "intro": "Choose a frame for your artwork and adjust the fit before downloading a free image.",
++    "keyword": "free frame mockups",
++    "minimum": 2,
++    "url": "/free-mockups/frames/"
++  }
++]
+diff --git a/publisher/media.mjs b/publisher/media.mjs
+index 25b1b48..27b482f 100644
+--- a/publisher/media.mjs
++++ b/publisher/media.mjs
+@@ -1,4 +1,5 @@
+ import {preparedVideoStatus} from './publication-plan.mjs';
++import {createHash} from "node:crypto";
+ import fs from "node:fs";
+ import path from "node:path";
+ import { spawnSync } from "node:child_process";
+@@ -65,6 +66,15 @@ export async function prepare({ sku, mockupPath, videoPath, alternateImagePath,
+   fs.mkdirSync(etsy, { recursive: true });
+   const thumb = `${sku}-thumb.webp`;
+   const preview = `${sku}-preview.webm`;
++  // Capture known legacy assets before the encoder replaces same-path files.
++  const previousHashes={};
++  if(product.status==="PUBLISHED" && product.webAssetsUploaded){
++    for(const file of [thumb,preview]){
++      const key="mockups/"+sku+"/"+file;
++      if(!product.publicHashes?.[key] && fs.existsSync(path.join(web,file)))
++        previousHashes[key]=createHash("sha256").update(fs.readFileSync(path.join(web,file))).digest("hex");
++    }
++  }
+   run(ffmpegBinary(), ["-y", "-i", designImage, "-vf", "scale=800:800:flags=lanczos", "-frames:v", "1", "-c:v", "libwebp", "-q:v", "88", "-compression_level", "4", path.join(web, thumb)]);
+   run(ffmpegBinary(), ["-y", "-i", video, "-an", "-vf", "scale=1000:1000:flags=lanczos,fps=24", "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "30", "-deadline", "good", "-cpu-used", "2", "-row-mt", "1", path.join(web, preview)]);
+   // The uploaded design image is the approved cover; video frames can show a different angle.
+@@ -94,6 +104,7 @@ export async function prepare({ sku, mockupPath, videoPath, alternateImagePath,
+   }, null, 2));
+   await transact((data) => {
+     const row = data.products.find((item) => item.sku === sku);
++    row.publicHashes={...previousHashes,...row.publicHashes};
+     row.thumbnailPath = `mockups/${sku}/${thumb}`;
+     row.previewPath = `mockups/${sku}/${preview}`;
+     row.gallery = gallery;
+diff --git a/publisher/registry.mjs b/publisher/registry.mjs
+index 1eaabff..c9fee5e 100644
+--- a/publisher/registry.mjs
++++ b/publisher/registry.mjs
+@@ -1,3 +1,4 @@
++import { maintainDates } from "./seo-dates.mjs";
+ import fs from "node:fs";
+ import {approveStaticSeo} from './static-seo.mjs';
+ import {publishStaticState} from "./static-assets.mjs";
+@@ -45,7 +46,9 @@ export function readRegistry() {
+ export function transact(change) {
+   const action = queue.then(async () => {
+     const registry = readRegistry();
++    const before = structuredClone(registry);
+     const result = await change(registry);
++    maintainDates(before,registry);
+     const temporary = `${registryPath}.${process.pid}.tmp`;
+     fs.writeFileSync(temporary, `${JSON.stringify(registry, null, 2)}\n`, { flag: "wx" });
+     fs.renameSync(temporary, registryPath);
+diff --git a/publisher/seo-check.mjs b/publisher/seo-check.mjs
+new file mode 100644
+index 0000000..0ec797f
+--- /dev/null
++++ b/publisher/seo-check.mjs
+@@ -0,0 +1,91 @@
++import { videoGroup, freeGroup } from "./seo-dates.mjs";
++import examples from "./example-alt.json" with {type:"json"};
++
++const host="https://www.leemockups.com";
++const requireOk=(condition,message)=>{if(!condition) throw Error(message)};
++const attr=(tag,key)=>new RegExp('\\s'+key+'=["\\x27]([^"\\x27]*)["\\x27]','i').exec(tag)?.[1];
++const links=html=>[...html.matchAll(/<a\b[^>]*>/gi)].map(([tag])=>attr(tag,"href"));
++function photo(p){
++  const s=p.staticMockup,key=p.sku+"-"+s.assetVersion;
++  if(examples[key])return host+"/examples/"+key+"-1200.webp";
++  const file=s.previewPath?.endsWith("/preview.webp")?"preview.webp":s.thumbnailPath?.endsWith(".webp")?"thumbnail.webp":"thumbnail.png";
++  return "https://downloads.leemockups.com/static-mockups/"+p.sku+"/"+s.assetVersion+"/"+file;
++}
++export async function verifySeo(catalog,expected,get=fetch){
++  const {sku,archived,free,group}=expected;
++  requireOk(/^LM-VM-[A-Z]{3}-\d{3}$/.test(sku),"SKU 无效");
++  const p=catalog.products.find(x=>x.sku===sku);
++  requireOk(!!p===!archived && !!p?.staticMockup===free,"本次同步目录与预期发布状态不一致");
++  const video="/mockup/"+sku+"/",still="/free-mockups/"+sku+"/";
++  const signal=AbortSignal.timeout(18000);
++  async function read(path,empty=false){
++    const r=await get(host+path,{signal,redirect:"error",cache:"no-store"});
++    requireOk(r.status===200,path+" HTTP "+r.status);
++    requireOk(!/noindex|\bnone\b/i.test(r.headers.get("x-robots-tag")||""),path+" 禁止索引");
++    const html=await r.text();
++    if(path!=="/sitemap.xml"){
++      const canonical=html.match(/<link\b[^>]*rel=["']canonical["'][^>]*>/i)?.[0];
++      requireOk(attr(canonical,"href")===host+path,path+" Canonical 不符");
++      const blocked=/<meta\b[^>]*content=["'][^"']*\b(noindex|none)\b[^"']*["'][^>]*name=["'](robots|googlebot)["']|<meta\b[^>]*name=["'](robots|googlebot)["'][^>]*content=["'][^"']*\b(noindex|none)\b/i.test(html);
++      requireOk(blocked===empty,path+" 索引设置不符");
++    }
++    return html;
++  }
++  const xml=await read("/sitemap.xml");
++  const entries=[...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(m=>m[1]);
++  requireOk(entries.some(e=>e.includes("<loc>"+host+"/</loc>")),"站点地图无效");
++  function entry(path,want,date){
++    const rows=entries.filter(e=>e.includes("<loc>"+host+path+"</loc>"));
++    requireOk(rows.length===(want?1:0),path+" 站点地图状态不符");
++    if(want){
++      const value=rows[0].match(/<lastmod>([^<]+)<\/lastmod>/)?.[1];
++      requireOk(date?Date.parse(value)===Date.parse(date):!value,path+" lastmod 不符");
++    }
++    return rows[0];
++  }
++  entry(video,!!p,p?.seoUpdatedAt||p?.publishedAt);
++  const s=p?.staticMockup;
++  const row=entry(still,!!s,s?.seoUpdatedAt||s?.publishedAt);
++  const tasks=[];
++  function list(path,target,want,open=true){
++    entry(path,open,catalog.pageDates?.[path]);
++    if(open)tasks.push(()=>read(path).then(html=>requireOk(links(html).includes(target)===want,path+" 列表状态不符")));
++  }
++  list("/mockups/",video,!!p);
++  const slug=p?videoGroup(p):group;
++  if(/^[a-z0-9-]+$/.test(slug))list("/mockups/"+slug+"/",video,!!p,catalog.products.some(x=>videoGroup(x)===slug));
++  list("/free-mockups/",still,!!s,catalog.products.some(x=>x.staticMockup));
++  const category=freeGroup(p||{category:sku.split("-")[2]});
++  if(category){
++    const count=catalog.products.filter(x=>x.staticMockup&&freeGroup(x)===category).length;
++    const opened=!!category.established||catalog.freeCategories?.includes(category.slug)||count>=category.minimum;
++    list(category.url,still,!!s,opened&&count>0);
++    if(opened&&!count)tasks.push(async()=>{
++      const anchors=links(await read(category.url,true));
++      requireOk(anchors.includes("/free-mockups/")&&!anchors.includes(still),"空分类入口异常");
++    });
++  }
++  if(p)tasks.push(()=>read(video).then(html=>{
++    requireOk(links(html).includes(still)===!!s,"视频页静态链接状态不符");
++    const shown=html.match(/class="mockup-price"><strong>([^<]+)<\/strong>/)?.[1];
++    requireOk(shown===(p.isFree?"Free":"$"+Number(p.priceUsd).toFixed(2)),"页面展示价格不符");
++    const offer=[...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)]
++      .map(m=>JSON.parse(m[1])).find(x=>x["@type"]==="Product")?.offers;
++    requireOk(offer?.availability==="https://schema.org/InStock"&&offer.priceCurrency==="USD"&&
++      Number(offer.price)===(p.isFree?0:Number(p.priceUsd)),"商品价格或在售状态不符");
++  }));
++  if(s){
++    const url=photo(p);
++    requireOk(row.includes("<image:loc>"+url+"</image:loc>"),"成品图与静帧版本不一致");
++    tasks.push(()=>read(still).then(html=>{
++      const img=html.match(/<img\b[^>]*class="scene-example"[^>]*>/)?.[0];
++      requireOk(img&&new URL(attr(img,"src"),host).href===url&&links(html).includes(video),"静态页图片或视频链接不符");
++    }));
++    tasks.push(()=>get(url,{signal,redirect:"error",cache:"no-store"}).then(async r=>{
++      requireOk(r.status===200&&/^image\/(png|webp)/i.test(r.headers.get("content-type"))&&
++        !/noindex/i.test(r.headers.get("x-robots-tag")||"")&&(await r.arrayBuffer()).byteLength>0,"公开成品图不可访问");
++    }));
++  }
++  await Promise.all(tasks.map(run=>run()));
++  return {ok:true};
++}
+diff --git a/publisher/seo-check.test.mjs b/publisher/seo-check.test.mjs
+new file mode 100644
+index 0000000..faf13a3
+--- /dev/null
++++ b/publisher/seo-check.test.mjs
+@@ -0,0 +1,36 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {verifySeo} from "./seo-check.mjs";
++const host="https://www.leemockups.com",sku="LM-VM-MUG-900";
++const path="/mockup/"+sku+"/", free="/free-mockups/"+sku+"/";
++const product={sku,category:"MUG",priceUsd:4.99,seoUpdatedAt:"2026-01-01T00:00:00.000Z"};
++const catalog={products:[product]};
++const expected={sku,free:false,archived:false};
++function serve(change=(s)=>s){
++  const paths=["/","/mockups/","/mockups/mugs/",path];
++  return async url=>{
++    const k=new URL(url).pathname;
++    const xml=paths.map(u=>"<url><loc>"+host+u+"</loc>"+(u===path?"<lastmod>"+product.seoUpdatedAt+"</lastmod>":"")+"</url>").join("");
++    const html='<link rel="canonical" href="'+url+'"><a href="'+path+'">Mug</a>'+
++       '<div class="mockup-price"><strong>$4.99</strong></div>'+
++       '<script type="application/ld+json">'+JSON.stringify({"@type":"Product",offers:{price:4.99,priceCurrency:"USD",availability:"https://schema.org/InStock"}})+'</script>';
++    return new Response(change(k==="/sitemap.xml"?xml:html,k));
++  };
++}
++test("stale lastmod rejected, fresh response passes without writing",async()=>{
++ await assert.rejects(verifySeo(catalog,expected,serve(s=>s.replace("2026-01","2025-12"))),/lastmod/);
++ assert((await verifySeo(catalog,expected,serve())).ok);
++});
++test("withdrawn static must disappear from video, while sale remains available",async()=>{
++ await assert.rejects(verifySeo(catalog,expected,serve(s=>s+'<a href="'+free+'">static</a>')),/静态链接/);
++ await assert.rejects(verifySeo(catalog,expected,serve(s=>s.replace("InStock","OutOfStock"))),/在售/);
++ await assert.rejects(verifySeo(catalog,expected,serve(s=>s.replace("$4.99","$9.99"))),/展示价格/);
++});
++test("unpublished or absent SKU cannot pass as a new published item",async()=>{
++ await assert.rejects(verifySeo({products:[]},expected,serve()),/状态/);
++ await assert.rejects(verifySeo(catalog,{...expected,free:true},serve()),/状态/);
++});
++test("reject unexpected noindex and missing category link",async()=>{
++ await assert.rejects(verifySeo(catalog,expected,serve(s=>s+'<meta name="robots" content="noindex">')),/索引设置不符/);
++ await assert.rejects(verifySeo(catalog,expected,serve((s,k)=>k==="/mockups/mugs/"?s.replace(path,"/"):s)),/列表/);
++});
+diff --git a/publisher/seo-dates.mjs b/publisher/seo-dates.mjs
+new file mode 100644
+index 0000000..ff608ef
+--- /dev/null
++++ b/publisher/seo-dates.mjs
+@@ -0,0 +1,88 @@
++import { isDeepStrictEqual as same } from "node:util";
++import categories from "./free-categories.json" with { type:"json" };
++import { publicStaticMetadata } from "./static-assets.mjs";
++
++export function videoGroup(p) {
++  const code = p.category.toUpperCase();
++  if (["SHI","TSH"].includes(code)) return "apparel";
++  if (code === "MUG") return "mugs";
++  const slug = (p.categoryName || code).normalize("NFKD").toLowerCase()
++    .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
++  return slug && !["all","apparel","mugs"].includes(slug) ? slug : (slug || "category")+"-"+code.toLowerCase();
++}
++export function freeGroup(p) {
++  return categories.find(c => c.codes.includes(p.category.toUpperCase()));
++}
++const active = p => p?.status==="PUBLISHED";
++const name = p => p.content?.websiteName || p.content?.productName || p.displayName || p.sku;
++const price = p => p.isFree ? 0 : Number(p.priceUsd ?? 2);
++const card = p => [p.sku,name(p),p.category,p.categoryName || "",price(p),!!p.isFree,
++  p.thumbnailPath,p.previewPath,p.resolution || "2000 × 2000",Number(p.durationSeconds ?? 10),
++  p.publicHashes?.[p.thumbnailPath],p.publicHashes?.[p.previewPath]];
++const video = p => [card(p),p.content?.variableDescription || p.fullName || "Animated product mockup.",
++  p.content?.websiteKeywords || p.keywords || [], p.purchaseProvider,p.providerProductId,p.purchaseUrl,
++  p.etsyUrl,p.supportedPlatforms || "Windows and macOS",p.includedFiles || [],
++  (p.gallery || []).map(g=>[g.type,g.path,g.alt,p.publicHashes?.[g.path]]),!!publicStaticMetadata(p)];
++function still(p) {
++  const s = publicStaticMetadata(p);
++  return s && [s,p.category,price(p),!!p.isFree,p.previewPath,p.publicHashes?.[p.previewPath],
++    s.seo ? null : name(p)];
++}
++function mark(previous,target,first,changed,now) {
++  // Reactivation preserves known first publication. Unknown historical dates stay unknown.
++  if (previous?.publishedAt) target.publishedAt=previous.publishedAt;
++  else if(first) target.publishedAt=now;
++  if(changed) target.seoUpdatedAt=now;
++  else if(previous?.seoUpdatedAt) target.seoUpdatedAt=previous.seoUpdatedAt;
++}
++function home(products,featured=[]) {
++  const rank = p => ({SHI:0,TSH:0,HOO:0,MUG:1}[p.category] ?? 99);
++  const groups = [...new Set(products.map(p=>p.category))].sort((a,b)=>
++    rank({category:a})-rank({category:b}) || a.localeCompare(b));
++  const buckets = groups.map(code=>products.filter(p=>p.category===code).sort((a,b)=>Number(!!b.isFree)-Number(!!a.isFree)));
++  const queue = products.flatMap((_,i)=>buckets.flatMap(b=>b[i]?[b[i]]:[]));
++  const ordered = [...featured.map(id=>queue.find(p=>p.sku===id)).filter(Boolean),...queue.filter(p=>!featured.includes(p.sku))];
++  return [groups,ordered.slice(0,8).map(card),products.filter(p=>p.isFree).slice(0,3).map(card)];
++}
++function pages(registry) {
++  const products=registry.products.filter(active);
++  const free=products.filter(p=>publicStaticMetadata(p));
++  const summary=p=>{const s=publicStaticMetadata(p);return [p.sku,s.assetVersion,s.seo?.name||name(p),s.seo?.alt,p.category]};
++  const data={"/":home(products,registry.settings?.homeFeaturedSkus),"/mockups/":products.map(card)};
++  for(const p of products) (data["/mockups/"+videoGroup(p)+"/"]??=[]).push(card(p));
++  const open=new Set(registry.settings?.freeCategories || []);
++  for(const c of categories) {
++    const group=free.filter(p=>freeGroup(p)===c);
++    if(c.established || (group.length>=c.minimum && [c.name,c.title,c.h1,c.description,c.intro,c.keyword].every(v=>v.trim()))) open.add(c.slug);
++    if(open.has(c.slug)) data[c.url]=group.map(summary);
++  }
++  data["/free-mockups/"]=[free.map(summary),[...open].sort()];
++  return {data,open};
++}
++export function maintainDates(before,after,now=new Date().toISOString()) {
++  const previous=new Map(before.products.map(p=>[p.sku,p]));
++  for(const p of after.products.filter(active)) {
++    const old=previous.get(p.sku);
++    // Treat the first observed hash of a legacy asset as a baseline.
++    if(old && p.publicHashes) {
++      const hashes=old.publicHashes??={};
++      for(const [key,hash] of Object.entries(p.publicHashes)) hashes[key]??=hash;
++    }
++    if(old && name(old)!==name(p)) p.publisherName=true;
++    if(old && (old.content?.variableDescription||old.fullName)!==(p.content?.variableDescription||p.fullName)) p.publisherDescription=true;
++    mark(old,p,!active(old)&&old?.status!=="ARCHIVED",!active(old)||!same(video(old),video(p)),now);
++    if(publicStaticMetadata(p)) {
++      const prev=old?.staticMockup;
++      mark(prev,p.staticMockup,!prev || (!prev.publishedAt && (prev.status==="draft" || !prev.assetVersion)),!active(old)||!same(still(old),still(p)),now);
++    }
++  }
++  const prior=pages(before);
++  (after.settings??={}).freeCategories=[...prior.open];
++  const next=pages(after);
++  const settings=after.settings??={};
++  settings.freeCategories=[...new Set([...prior.open,...next.open])];
++  const dates=settings.pageDates??={};
++  for(const [url,value] of Object.entries(next.data))
++    if(!same(value,prior.data[url])) dates[url]=now;
++}
++
+diff --git a/publisher/seo-dates.test.mjs b/publisher/seo-dates.test.mjs
+new file mode 100644
+index 0000000..4f1558a
+--- /dev/null
++++ b/publisher/seo-dates.test.mjs
+@@ -0,0 +1,70 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {maintainDates} from "./seo-dates.mjs";
++const a="2026-01-01T00:00:00.000Z", b="2026-01-02T00:00:00.000Z", c="2026-01-03T00:00:00.000Z";
++const product=(id=1)=>({sku:"LM-VM-MUG-00"+id,category:"MUG",status:"PUBLISHED",priceUsd:4.99,displayName:"Mug "+id});
++const scene={enabled:true,status:"published",uploaded:true,frame:88,assetVersion:"a".repeat(24),manifestPath:"m/manifest.json",seo:{assetVersion:"a".repeat(24),title:"Mug"}};
++const state=()=>({products:[product(),product(2)]});
++function change(old,at,fn){
++ const next=structuredClone(old);
++ fn(next.products[0],next);
++ maintainDates(structuredClone(old),next,at);
++ return next;
++}
++test("legacy, incidental edits and repeated saves do not manufacture dates",()=>{
++ const r=change(state(),a,p=>p.note="internal");
++ assert.equal(r.products[0].publishedAt,undefined);
++ assert.equal(r.products[0].seoUpdatedAt,undefined);
++ assert.deepEqual(r.settings.pageDates,{});
++ assert.deepEqual(change(r,b,()=>{}),r);
++});
++test("first video publication, then static launch, then distinct frame",()=>{
++ const v=change({products:[]},a,(_,r)=>r.products.push(product()));
++ assert.equal(v.products[0].publishedAt,a);
++ assert.equal(v.settings.pageDates["/"],a);
++ const s=change(v,b,p=>p.staticMockup=structuredClone(scene));
++ assert.equal(s.products[0].staticMockup.publishedAt,b);
++ assert.equal(s.products[0].seoUpdatedAt,b); // reverse link added
++ const t=change(s,c,p=>{p.staticMockup.frame=89;p.staticMockup.assetVersion="b".repeat(24)});
++ assert.equal(t.products[0].staticMockup.publishedAt,b);
++ assert.equal(t.products[0].staticMockup.seoUpdatedAt,c);
++ assert.equal(t.products[0].seoUpdatedAt,b);
++ assert.equal(t.settings.pageDates["/"],a);
++});
++test("static SEO copy does not touch video or unrelated product",()=>{
++ const old=state();old.products[0].staticMockup=scene;
++ const r=change(old,b,p=>p.staticMockup.seo.title="New title");
++ assert.equal(r.products[0].staticMockup.seoUpdatedAt,b);
++ assert.equal(r.products[0].seoUpdatedAt,undefined);
++ assert.deepEqual(r.products[1],old.products[1]);
++ assert.deepEqual(change(r,c,()=>{}),r);
++});
++test("video name, copy, public image and shared price",()=>{
++ const old=state();old.products[0].staticMockup=scene;
++ for(const fields of [{displayName:"Cup"},{fullName:"New description"},{thumbnailPath:"other.webp"}]){
++   const p=change(old,a,x=>Object.assign(x,fields)).products[0];
++   assert.equal(p.seoUpdatedAt,a);assert.equal(p.staticMockup.seoUpdatedAt,undefined);
++ }
++ const r=change(old,b,p=>p.priceUsd=3);
++ assert.equal(r.products[0].seoUpdatedAt,b);
++ assert.equal(r.products[0].staticMockup.seoUpdatedAt,b);
++});
++test("same path image replacement tracked by content hash",()=>{
++ const old=state();Object.assign(old.products[0],{thumbnailPath:"a",publicHashes:{a:"old"}});
++ assert.equal(change(old,a,p=>p.publicHashes.a="new").products[0].seoUpdatedAt,a);
++ assert.equal(change(old,b,p=>p.publicHashes.a="old").products[0].seoUpdatedAt,undefined);
++});
++test("category opens at two, persists through withdrawal and archive",()=>{
++ const one=change(state(),a,p=>p.staticMockup=structuredClone(scene));
++ assert(!one.settings.freeCategories.includes("mugs"));
++ const two=change(one,b,(_,r)=>r.products[1].staticMockup=structuredClone(scene));
++ assert(two.settings.freeCategories.includes("mugs"));
++ assert.equal(two.settings.pageDates["/free-mockups/mugs/"],b);
++ const less=change(two,c,p=>p.staticMockup.status="unpublished");
++ assert(less.settings.freeCategories.includes("mugs"));
++ assert.equal(less.products[0].status,"PUBLISHED");
++ assert.equal(less.settings.pageDates["/free-mockups/mugs/"],c);
++ const none=change(less,c,(_,r)=>r.products[1].status="ARCHIVED");
++ assert(none.settings.freeCategories.includes("mugs"));
++ assert.equal(none.settings.pageDates["/mockups/mugs/"],c);
++});
+diff --git a/publisher/server.mjs b/publisher/server.mjs
+index a941dc7..fbb194d 100644
+--- a/publisher/server.mjs
++++ b/publisher/server.mjs
+@@ -1,3 +1,5 @@
++import {verifySeo} from "./seo-check.mjs";
++import {videoGroup} from "./seo-dates.mjs";
+ import http from "node:http";
+ import fs from "node:fs";
+ import path from "node:path";
+@@ -352,6 +354,16 @@ http.createServer(async (req, res) => {
+     let raw = "";
+     for await (const chunk of req) { raw += chunk; if (raw.length > 1_000_000) throw new Error("请求过大。"); }
+     const { action, ...fields } = JSON.parse(raw);
++    if(action==="verifySeo"){
++      const catalog=JSON.parse(fs.readFileSync(path.join(root,"publisher-output","website-catalog.json"),"utf8"));
++      const product=readRegistry().products.find(p=>p.sku===fields.sku);
++      if(!product || !fields.syncedAt || catalog.updatedAt!==fields.syncedAt)
++        return send(res,200,{result:{ok:false,stop:true,message:"目录已被后续同步更新，请核对最新发布记录。"}});
++      try {
++        const result=await verifySeo(catalog,{sku:product.sku,group:videoGroup(product),archived:fields.archived===true,free:fields.free===true});
++        return send(res,200,{result});
++      }catch(error){return send(res,200,{result:{ok:false,message:error.message}})}
++    }
+     const result = action === "reserve" ? await reserve(fields.category, fields.categoryName)
+       : action === "renameCategory" ? await renameCategory(fields.category, fields.categoryName)
+       : action === "setHomeFeatured" ? await setHomeFeatured(fields.skus)
+diff --git a/publisher/ui.html b/publisher/ui.html
+index e12bf73..f941c59 100644
+--- a/publisher/ui.html
++++ b/publisher/ui.html
+@@ -118,6 +118,27 @@ function createFields(container,names,prefix){$(container).innerHTML=names.map(n
+ createFields('primaryFields',primaryFields,'p_');createFields('advancedFields',advancedFields,'p_');createFields('observationFields',observedFields,'o_');createFields('contentFields',contentFields,'c_');
+ function showMessage(id,text,warn=false){const box=$(id);box.hidden=false;box.textContent=text;box.classList.toggle('warn',warn)}
+ function setManagerBuildLink(url=''){const link=$('managerBuildLink'),valid=/^https:\/\/github\.com\/beijing2017\/LeeMockups-Website\/actions\/runs\/\d+$/.test(url);link.hidden=!valid;if(valid)link.href=url;else link.removeAttribute('href')}
++async function verifyAfterBuild(synced,sku,archived,free,progress){
++  const waits=[0,5000,15000,30000,60000];
++  let reason='';
++  for(const [i,delay] of waits.entries()){
++    progress(delay?'等待 CDN 同步 · '+reason+' · 第 '+(i+1)+'/'+waits.length+' 次核对':'网站部署成功，正在核对线上页面和站点地图');
++    if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
++    try{
++      const result=await action('verifySeo',{sku,archived,free,syncedAt:synced.syncedAt});
++      if(result.ok)return;
++      reason=result.message;
++      if(result.stop)break;
++    }catch(error){reason=error.message}
++  }
++  const failure=Error('商品数据同步成功，网站部署成功。线上验证异常：'+(reason||'未收到验证结果')+'。请稍后核对官网，无需重复上传或部署。');
++  failure.seo=true;
++  throw failure;
++}
++async function verifyManaged(synced,p,archived){
++  await verifyAfterBuild(synced,p.sku,archived,!archived&&!!p.staticMockup?.enabled&&p.staticMockup.status==='published',
++    text=>showMessage('managerMessage',text));
++}
+ async function waitForManagerWebsiteBuild(seoBuild,label){
+   if(!seoBuild?.requested)throw Error(`网站重建未启动：${seoBuild?.error||'请检查 GitHub 授权。'}`);
+   const started=Date.now(),deadline=started+6*60*1000;let readFailures=0;
+@@ -249,11 +270,13 @@ $('saveManagedProduct').onclick=async()=>{
+       if(p.purchaseProvider==='CREEM'&&!p.isFree)await action('syncCreemProduct',{sku:p.sku});
+       const synced=await action('syncCatalog',{});catalogSynced=true;
+       await waitForManagerWebsiteBuild(synced.seoBuild,'商品目录已同步，网站部署中');
++      await verifyManaged(synced,p,false);
+     }
+     await load(p.sku);
+-    showMessage('managerMessage',offlineError?`网站商品名称已更新，但离线包更新失败：${offlineError}。请在“Creative Market 离线交付包”中重新生成。`:p.status==='PUBLISHED'?'商品修改已同步，网站部署完成；离线包名称也已更新。':'修改已保存；重新上架后才会显示在网站。',!!offlineError);
++    showMessage('managerMessage',offlineError?`网站商品名称已更新，但离线包更新失败：${offlineError}。请在“Creative Market 离线交付包”中重新生成。`:p.status==='PUBLISHED'?'商品修改已同步，线上 SEO 验证通过；离线包名称也已更新。':'修改已保存；重新上架后才会显示在网站。',!!offlineError);
+   }catch(error){
+     if(saved)await load(p.sku).catch(()=>{});
++    if(error.seo)return showMessage('managerMessage',error.message,true);
+     showMessage('managerMessage',`${saved?catalogSynced?'本机与商品目录已更新，但网站部署未确认完成':'本机修改已保存，但网站同步未完成':'商品修改未保存'}：${error.message}。${saved?'请点击“重试网站同步”。':''}`,true);
+   }finally{button.disabled=false}
+ };
+@@ -267,9 +290,11 @@ $('archiveManagedProduct').onclick=async()=>{
+     const synced=await action('syncCatalog',{});catalogSynced=true;
+     await load(p.sku);
+     await waitForManagerWebsiteBuild(synced.seoBuild,'商品已从在线目录移除，网站部署中');
+-    showMessage('managerMessage',`商品 ${p.sku} 已下架完成：网站部署成功，样机已从在线页面移除。`);
++    await verifyManaged(synced,p,true);
++    showMessage('managerMessage',`商品 ${p.sku} 已下架，线上 SEO 验证通过。`);
+   }catch(error){
+     if(saved)await load(p.sku).catch(()=>{});
++    if(error.seo)return showMessage('managerMessage',error.message,true);
+     showMessage('managerMessage',`${saved?catalogSynced?'本机下架状态和商品目录已更新，但网站部署未确认完成':'本机下架状态已保存，但商品目录尚未确认更新':'下架未完成'}：${error.message}。${saved?'请点击“重试网站同步”。':''}`,true);
+   }finally{button.disabled=false}
+ };
+@@ -284,9 +309,11 @@ $('restoreManagedProduct').onclick=async()=>{
+     const synced=await action('syncCatalog',{});catalogSynced=true;
+     await load(p.sku);
+     await waitForManagerWebsiteBuild(synced.seoBuild,'商品目录已更新，网站部署中');
+-    showMessage('managerMessage',`商品 ${p.sku} 已重新上架，网站部署完成。`);
++    await verifyManaged(synced,p,false);
++    showMessage('managerMessage',`商品 ${p.sku} 已重新上架，线上 SEO 验证通过。`);
+   }catch(error){
+     if(saved)await load(p.sku).catch(()=>{});
++    if(error.seo)return showMessage('managerMessage',error.message,true);
+     showMessage('managerMessage',`${saved?catalogSynced?'本机状态和商品目录已更新，但网站部署未确认完成':'本机上架状态已保存，但支付或网站同步未完成':'重新上架未完成'}：${error.message}。${saved?'请点击“重试网站同步”。':''}`,true);
+   }finally{button.disabled=false}
+ };
+@@ -436,9 +463,10 @@ $('retryCatalog').onclick=async()=>{
+     if(p?.status==='PUBLISHED'&&p.purchaseProvider==='CREEM'&&!p.isFree)await action('syncCreemProduct',{sku:p.sku});
+     const synced=await action('syncCatalog',{});
+     await waitForManagerWebsiteBuild(synced.seoBuild,'商品目录已同步，网站部署中');
++    if(p&&['PUBLISHED','ARCHIVED'].includes(p.status))await verifyManaged(synced,p,p.status==='ARCHIVED');
+     await load(p?.sku);
+     showMessage('managerMessage','网站商品目录与页面均已更新，部署完成。');
+-  }catch(error){showMessage('managerMessage',`网站同步未确认完成：${error.message}。请查看部署记录或稍后重试。`,true)}
++  }catch(error){if(error.seo)return showMessage('managerMessage',error.message,true);showMessage('managerMessage',`网站同步未确认完成：${error.message}。请查看部署记录或稍后重试。`,true)}
+   finally{button.disabled=false}
+ };
+ 
+@@ -517,11 +545,11 @@ $('saveStatus').onclick=async()=>{
+   if(!staticOnly&&status==='PUBLISHED'&&selected()?.status!=='PUBLISHED'&&selected()?.status!=='ARCHIVED'&&!$('browserTestApproved').checked)return showMessage('step4Message','请先打开本地网页测试，确认完成后勾选测试通过。',true);
+   const needsCreem=!staticOnly&&status==='PUBLISHED'&&!isFree&&purchaseProvider==='CREEM';
+   const needsWebsite=staticOnly||status==='PUBLISHED'||status==='ARCHIVED';
+-  const stages=[...(needsCreem?['保存支付设置','同步 Creem 商品与价格']:[]),staticOnly?'保存免费静态版状态':'保存商品状态',...(needsWebsite?['同步网站商品目录','确认详情页与站点地图已部署']:[]),'刷新发布结果'];
++  const stages=[...(needsCreem?['保存支付设置','同步 Creem 商品与价格']:[]),staticOnly?'保存免费静态版状态':'保存商品状态',...(needsWebsite?['同步网站商品目录','确认详情页与站点地图已部署','线上 SEO 验证']:[]),'刷新发布结果'];
+   const progress=$('publishProgress'),title=$('publishProgressTitle'),elapsed=$('publishElapsed'),list=$('publishProgressSteps'),buildLink=$('websiteBuildLink');
+   const started=Date.now();let active=0,failed=false,timer,buildPhase='';
+   const render=()=>{
+-    title.textContent=failed?`未完成：${stages[active]}失败`:active>=stages.length?'网站发布与部署完成':`第 ${active+1}/${stages.length} 步：${buildPhase&&stages[active]==='确认详情页与站点地图已部署'?buildPhase:stages[active]}`;
++    title.textContent=failed?`未完成：${stages[active]}失败`:active>=stages.length?'网站发布与部署完成':`第 ${active+1}/${stages.length} 步：${buildPhase&&['确认详情页与站点地图已部署','线上 SEO 验证'].includes(stages[active])?buildPhase:stages[active]}`;
+     elapsed.textContent=`已用 ${Math.floor((Date.now()-started)/1000)} 秒。${stages[active]==='确认详情页与站点地图已部署'?' 网站构建通常约 1–3 分钟，具体以实际完成状态为准。':'耗时步骤会持续显示当前状态。'}`;
+     list.replaceChildren(...stages.map((stage,index)=>{const item=document.createElement('li');item.textContent=stage;item.className=index<active?'done':index===active?failed?'failed':'active':'';return item}));
+   };
+@@ -553,21 +581,39 @@ $('saveStatus').onclick=async()=>{
+         catch(error){if(++readFailures>=3)throw new Error(`连续三次无法读取网站构建状态：${error.message}`);buildPhase='暂时无法读取构建状态，正在重试';render();await new Promise(resolve=>setTimeout(resolve,5000));continue}
+         buildPhase=build.phase;render();
+         if(build.url&&/^https:\/\/github\.com\/beijing2017\/LeeMockups-Website\/actions\/runs\/\d+$/.test(build.url)){buildLink.href=build.url;buildLink.hidden=false}
+-        if(build.state==='success')return build;
++        if(build.state==='success'){
++          stages[active-1]='商品数据同步成功';
++          stages[active]='网站部署成功';
++          buildPhase='正在核对线上页面和站点地图';
++          return build;
++        }
+         if(build.state==='failed')throw new Error(`${build.phase}。可打开构建记录查看原因。`);
+         await new Promise(resolve=>setTimeout(resolve,5000));
+       }
+       throw new Error('超过 6 分钟仍未确认网站部署完成。请打开构建记录查看最新状态。');
+     });
++    if(needsWebsite)await runStage(async()=>{
++      const archived=!staticOnly&&status==='ARCHIVED';
++      const free=!archived&&plan.saveFields.staticStatus==='published';
++      await verifyAfterBuild(synced,sku,archived,free,text=>{buildPhase=text;render()});
++      stages[active]='线上 SEO 验证通过';buildPhase='';
++    });
+     await runStage(()=>load(sku));
+     if(needsWebsite){
+-      if(staticOnly){showMessage('step4Message',`免费静态版状态已保存并同步官网：${sku}。静态下载始终免费，视频价格与购买设置未修改。`);return}
+-      if(status==='ARCHIVED'){showMessage('step4Message',`商品已下架，网站目录与静态页面均已更新。网站当前共有 ${synced.websiteProducts} 个已发布商品。`);return}
++      if(staticOnly){showMessage('step4Message',`线上 SEO 验证通过。免费静态版状态已保存并同步官网：${sku}。静态下载始终免费，视频价格与购买设置未修改。`);return}
++      if(status==='ARCHIVED'){showMessage('step4Message',`线上 SEO 验证通过。商品已下架，网站目录与静态页面均已更新。网站当前共有 ${synced.websiteProducts} 个已发布商品。`);return}
+       const commerceMessage=isFree?'免费样机标记已启用。':creemResult?`Creem 商品与 Launch 优惠已同步（${creemResult.productId}）。`:providerProductId||purchaseUrl?'购买入口已启用。':'销售链接为空，官网将显示“Coming Soon”。';
+       const mailMessage=firstPublication?'新品提醒尚未发送；可在“邮件订阅”中选择样机并手动发送。':'';
+-      showMessage('step4Message',`发布与网站部署完成：本次处理 ${sku}；网站商品库当前共 ${synced.websiteProducts} 个已发布商品（不是本次上传了 ${synced.websiteProducts} 个）。${commerceMessage}详情页与站点地图已重建。${mailMessage}`);
++      showMessage('step4Message',`发布与网站部署完成：本次处理 ${sku}；网站商品库当前共 ${synced.websiteProducts} 个已发布商品（不是本次上传了 ${synced.websiteProducts} 个）。${commerceMessage}线上 SEO 验证通过。${mailMessage}`);
+     }else showMessage('step4Message','状态已保存。标记为“已发布”后将自动同步到独立站；支付平台、销售链接和免费样机状态可以稍后补充。');
+-  }catch(e){failed=true;render();await load(sku).catch(()=>{});showMessage('step4Message',`停在“${stages[active]}”：${e.message}。前面显示已完成的步骤会保留，请检查后重试。`,true)}
++  }catch(e){
++    if(stages[active]==='线上 SEO 验证'){
++      failed=true;buildPhase='';stages[active]='线上验证异常';render();
++      await load(sku).catch(()=>{});
++      showMessage('step4Message',e.message,true);
++      return;
++    }
++    failed=true;render();await load(sku).catch(()=>{});showMessage('step4Message',`停在“${stages[active]}”：${e.message}。前面显示已完成的步骤会保留，请检查后重试。`,true)}
+   finally{clearInterval(timer);button.disabled=false;button.classList.remove('is-busy');button.textContent='保存发布状态'}
+ };
+ $('validate').onclick=async()=>{try{const result=await action('validate');showMessage('step4Message',`检查通过：${result.products} 个商品，SKU 均唯一。`)}catch(e){showMessage('step4Message',e.message,true)}};
+@@ -736,13 +782,14 @@ $('galleryUploadR2').onclick=async()=>{
+         await new Promise(resolve=>setTimeout(resolve,5000));
+       }
+       if(!buildComplete)throw Error('超过 6 分钟仍未确认网站部署完成，请查看网站构建记录。');
++      await verifyAfterBuild(synced,sku,false,!!p.staticMockup?.enabled&&p.staticMockup.status==='published',text=>{phase=text;showPhase()});
+     }
+     await load(sku);
+     const changed=uploadedResult.uploaded.length;
+     const uploadText=uploadedResult.mode==='gallery'?changed?`本次只上传 ${changed} 张新图库图片`:'本次只调整图库内容或顺序，没有重传文件':`首次完整上传 ${changed} 个不同文件`;
+     const catalogText=synced?`网站商品库当前共 ${synced.websiteProducts} 款（包含本次修改的 ${sku}，其他商品素材未重传）。`:'商品尚未发布，网站目录未更新。';
+-    showMessage('step4Message',`图库更新完成：${uploadText}。${creemUpdated?'Creem 支付页主图已更新。':''}${catalogText}${synced?'网站页面已重新部署。':''}`);
+-  }catch(e){await load(sku).catch(()=>{});showMessage('step4Message',`图库同步未全部完成：${e.message}。请检查后重试；已完成的上传不会重复创建商品。`,true)}
++    showMessage('step4Message',`图库更新完成：${uploadText}。${creemUpdated?'Creem 支付页主图已更新。':''}${catalogText}${synced?'网站已部署，线上 SEO 验证通过。':''}`);
++  }catch(e){await load(sku).catch(()=>{});if(e.seo)return showMessage('step4Message',e.message,true);showMessage('step4Message',`图库同步未全部完成：${e.message}。请检查后重试；已完成的上传不会重复创建商品。`,true)}
+   finally{clearInterval(timer);button.disabled=false;button.classList.remove('is-busy');button.textContent='同步图库到网站'}
+ };
+ </script>
+diff --git a/publisher/upload.mjs b/publisher/upload.mjs
+index 69ac559..a815fee 100644
+--- a/publisher/upload.mjs
++++ b/publisher/upload.mjs
+@@ -1,7 +1,7 @@
+ import fs from "node:fs";
+ import path from "node:path";
+ import os from "node:os";
+-import { createDecipheriv, hkdfSync } from "node:crypto";
++import { createHash, createDecipheriv, hkdfSync } from "node:crypto";
+ import { spawnSync } from "node:child_process";
+ import { root, readRegistry, transact } from "./registry.mjs";
+ 
+@@ -15,6 +15,14 @@ function wranglerCommand() {
+   return { binary: configured || process.execPath, prefix: configured ? [] : [local] };
+ }
+ 
++function rememberAssets(product,assets,directory) {
++  for(const asset of assets) {
++    const key=asset.r2Key.replace(/^public\//,"");
++    const hashes=product.publicHashes??={};
++    hashes[key]=createHash("sha256").update(fs.readFileSync(path.join(directory,asset.local))).digest("hex");
++  }
++}
++
+ function putObject(bucket, asset, baseDir, contentType) {
+   const { binary, prefix } = wranglerCommand();
+   const local = path.join(baseDir, asset.local);
+@@ -134,7 +142,7 @@ export async function uploadWebsiteAssets(sku, {staticOnly=false}={}) {
+     const product = registry.products.find((item) => item.sku === sku);
+     if (!product) throw new Error("Unknown SKU.");
+     if (staticPlan) product.staticMockup = stageStaticUpload(product.staticMockup,staticPlan);
+-    if(!staticOnly){product.webAssetsUploaded = true;product.pendingGalleryAssetKeys = [];}
++    if(!staticOnly){rememberAssets(product,webAssets,productDir);product.webAssetsUploaded = true;product.pendingGalleryAssetKeys = [];}
+   });
+   return { sku, bucket, mode: staticOnly?"static":"full", uploaded: [...webAssets, ...privateAssets,...(staticPlan?.assets||[])].map((asset) => asset.r2Key) };
+ }
+@@ -205,6 +213,7 @@ export async function uploadGalleryChanges(sku) {
+     const current = registry.products.find((item) => item.sku === sku);
+     if (!current) throw new Error("Unknown SKU.");
+     if (JSON.stringify(current.gallery) !== JSON.stringify(product.gallery)) throw new Error("图库在同步期间发生变化，请重试。");
++    rememberAssets(current,assets,productDir);
+     current.pendingGalleryAssetKeys = [];
+     current.webAssetsUploaded = true;
+   });
+@@ -216,7 +225,6 @@ export async function syncProductCatalog() {
+   if (!bucket || !String(process.env.CLOUDFLARE_API_TOKEN || "").trim()) throw new Error("请先配置本机 Cloudflare R2 凭据。");
+   const registry = readRegistry();
+   const allProducts = registry.products;
+-  const publishedProducts = allProducts.filter((product) => product.status === "PUBLISHED");
+   const products = allProducts.flatMap((product) => {
+     const listingId = /etsy\.com\/(?:[^/]+\/)?listing\/(\d+)/i.exec(String(product.etsyUrl || ""))?.[1];
+     if (!listingId || !product.webAssetsUploaded) return [];
+@@ -227,10 +235,22 @@ export async function syncProductCatalog() {
+   const local = path.join(directory, "product-catalog.json");
+   fs.writeFileSync(local, `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), products }, null, 2)}\n`);
+   putObject(bucket, { local: "product-catalog.json", r2Key: "private/catalog/products.json" }, directory, "application/json");
++  const websiteLocal = path.join(directory, "website-catalog.json");
++  const {websiteProducts,homeFeaturedSkus}=websiteCatalog(registry);
++  const syncedAt=new Date().toISOString();
++  fs.writeFileSync(websiteLocal, `${JSON.stringify({ version: 1, updatedAt: syncedAt, homeFeaturedSkus, freeCategories:registry.settings?.freeCategories || [], pageDates:registry.settings?.pageDates || {}, products: websiteProducts }, null, 2)}\n`);
++  putObject(bucket, { local: "website-catalog.json", r2Key: "public/catalog/products.json" }, directory, "application/json");
++  return { syncedAt, products: products.length, websiteProducts: websiteProducts.length, websiteSkus: websiteProducts.map((product) => product.sku), uploaded: ["private/catalog/products.json", "public/catalog/products.json"], seoBuild: requestWebsiteRebuild() };
++}
++
++export function websiteCatalog(registry){
++  const publishedProducts = registry.products.filter((product) => product.status === "PUBLISHED");
+   const websiteProducts = publishedProducts.flatMap((product) => {
+     if (!product.webAssetsUploaded || !product.thumbnailPath || !product.previewPath) return [];
+     return [{
+       sku: product.sku,
++      publisherName: product.publisherName, publisherDescription: product.publisherDescription,
++      publishedAt: product.publishedAt, seoUpdatedAt: product.seoUpdatedAt,
+       name: product.content?.websiteName || product.content?.productName || product.displayName || product.sku,
+       description: product.content?.variableDescription || product.fullName || "Animated product mockup.",
+       category: product.category,
+@@ -246,7 +266,7 @@ export async function syncProductCatalog() {
+       resolution: product.resolution || "2000 × 2000",
+       durationSeconds: Number(product.durationSeconds ?? 10),
+       isFree: Boolean(product.isFree),
+-      ...(publicStaticMetadata(product)?{staticMockup:publicStaticMetadata(product)}:{}),
++      ...(publicStaticMetadata(product)?{staticMockup:{...publicStaticMetadata(product),publishedAt:product.staticMockup.publishedAt,seoUpdatedAt:product.staticMockup.seoUpdatedAt}}:{}),
+       sampleUrl: product.isFree ? `https://downloads.leemockups.com/free/${product.sku}` : "",
+       supportedPlatforms: product.supportedPlatforms || "Windows and macOS",
+       includedFiles: Array.isArray(product.includedFiles) ? product.includedFiles : [],
+@@ -254,11 +274,8 @@ export async function syncProductCatalog() {
+       keywords: product.content?.websiteKeywords || product.keywords || [],
+     }];
+   });
+-  const websiteLocal = path.join(directory, "website-catalog.json");
+   const websiteSkus = new Set(websiteProducts.map((product) => product.sku));
+   const homeFeaturedSkus = (Array.isArray(registry.settings?.homeFeaturedSkus) ? registry.settings.homeFeaturedSkus : [])
+     .filter((sku) => websiteSkus.has(sku)).slice(0, 8);
+-  fs.writeFileSync(websiteLocal, `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), homeFeaturedSkus, products: websiteProducts }, null, 2)}\n`);
+-  putObject(bucket, { local: "website-catalog.json", r2Key: "public/catalog/products.json" }, directory, "application/json");
+-  return { products: products.length, websiteProducts: websiteProducts.length, websiteSkus: websiteProducts.map((product) => product.sku), uploaded: ["private/catalog/products.json", "public/catalog/products.json"], seoBuild: requestWebsiteRebuild() };
++  return {websiteProducts,homeFeaturedSkus};
+ }

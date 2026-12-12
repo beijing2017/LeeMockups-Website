@@ -4,6 +4,8 @@ import { siteUrl } from "@/lib/site-url";
 export const catalogAssetBase = "https://downloads.leemockups.com";
 
 export type CatalogProduct = {
+  publisherName?: boolean; publisherDescription?: boolean;
+  publishedAt?: string; seoUpdatedAt?: string;
   sku: string;
   name: string;
   description: string;
@@ -22,7 +24,7 @@ export type CatalogProduct = {
   durationSeconds?: number;
   isFree?: boolean;
   previewPublishedAt?: string;
-  staticMockup?: { seo?: {name:string;title:string;meta:string;h1:string;description:string;alt:string;assetVersion:string}; status: string; frame: number; assetVersion: string; manifestPath: string; thumbnailPath?: string; previewPath?: string; width: number; height: number; format: string; watermark: boolean };
+  staticMockup?: { publishedAt?: string; seoUpdatedAt?: string; seo?: {name:string;title:string;meta:string;h1:string;description:string;alt:string;assetVersion:string}; status: string; frame: number; assetVersion: string; manifestPath: string; thumbnailPath?: string; previewPath?: string; width: number; height: number; format: string; watermark: boolean };
   sampleUrl?: string;
   supportedPlatforms?: string;
   includedFiles?: string[];
@@ -30,7 +32,7 @@ export type CatalogProduct = {
   assetVersion?: string;
 };
 
-type SeoCatalog = { products: CatalogProduct[]; homeFeaturedSkus: string[] };
+type SeoCatalog = { opened: string[]; pageDates: Record<string,string>; products: CatalogProduct[]; homeFeaturedSkus: string[] };
 let catalogPromise: Promise<SeoCatalog> | undefined;
 
 export function getSeoCatalogData(): Promise<SeoCatalog> {
@@ -48,7 +50,7 @@ export function getSeoCatalogData(): Promise<SeoCatalog> {
     const homeFeaturedSkus = Array.isArray(catalog.homeFeaturedSkus)
       ? [...new Set<string>(catalog.homeFeaturedSkus.filter((sku: unknown): sku is string => typeof sku === "string"))].slice(0, 8)
       : [];
-    return { products, homeFeaturedSkus };
+    return { products, homeFeaturedSkus, opened: catalog.freeCategories || [], pageDates: catalog.pageDates || {} };
   });
   return catalogPromise;
 }

@@ -1,0 +1,47 @@
+[
+  {
+    "slug": "apparel",
+    "codes": [
+      "SHI",
+      "TSH"
+    ],
+    "established": true,
+    "name": "Free T-Shirt Mockups",
+    "h1": "Free T-Shirt Mockup Generator",
+    "title": "Free T-Shirt Mockup Generator",
+    "description": "Upload your artwork to a T-shirt mockup, adjust the print and download a free 2000 × 2000 PNG.",
+    "intro": "Choose a tee, position your artwork and download a full-size PNG without a watermark.",
+    "keyword": "free t-shirt mockup generator",
+    "minimum": 2,
+    "url": "/free-mockups/apparel/"
+  },
+  {
+    "slug": "mugs",
+    "codes": [
+      "MUG"
+    ],
+    "name": "Free Mug Mockups",
+    "h1": "Free Mug Mockups",
+    "title": "Free Mug Mockups for Custom Designs",
+    "description": "Preview artwork on a mug and download a free 2000 × 2000 PNG for your product listing. No sign-up required.",
+    "intro": "Check the placement of your logo or illustration on a mug before saving a free PNG.",
+    "keyword": "free mug mockups",
+    "minimum": 2,
+    "url": "/free-mockups/mugs/"
+  },
+  {
+    "slug": "frames",
+    "codes": [
+      "FRA",
+      "FRM"
+    ],
+    "name": "Free Frame Mockups",
+    "h1": "Free Picture Frame Mockups",
+    "title": "Free Frame Mockups for Prints and Wall Art",
+    "description": "See your artwork in a picture frame. Position your print online and save a free 2000 × 2000 PNG with no watermark.",
+    "intro": "Choose a frame for your artwork and adjust the fit before downloading a free image.",
+    "keyword": "free frame mockups",
+    "minimum": 2,
+    "url": "/free-mockups/frames/"
+  }
+]
