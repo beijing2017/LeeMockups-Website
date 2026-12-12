@@ -3,11 +3,13 @@ import { getSeoCatalog, productUrl } from '@/lib/catalog-seo';
 import { getMockupCategories } from '@/lib/mockup-categories';
 import { siteUrl as base } from '@/lib/site-url';
 import { guides } from '@/lib/guides';
+import { publishedStaticProducts } from '@/lib/free-static.mjs';
 
 export const dynamic = 'force-static';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const products = await getSeoCatalog();
+  const staticProducts = publishedStaticProducts(products);
   const categoryPages = getMockupCategories(products).map(({ slug }) => ({
     url: `${base}/mockups/${slug}/`, changeFrequency: 'weekly' as const, priority: 0.7,
   }));
@@ -23,6 +25,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/mockups/`, changeFrequency: 'weekly', priority: 0.8 },
     ...categoryPages,
     ...productPages,
+    ...(staticProducts.length ? [{ url: `${base}/free-mockups/`, changeFrequency: 'weekly' as const, priority: 0.8 }] : []),
+    ...staticProducts.map(product => ({ url: `${base}/free-mockups/${product.sku}/`, changeFrequency: 'weekly' as const, priority: 0.7 })),
     { url: `${base}/terms/`, changeFrequency: 'yearly', priority: 0.4 },
     { url: `${base}/privacy/`, changeFrequency: 'yearly', priority: 0.4 },
     { url: `${base}/refunds/`, changeFrequency: 'yearly', priority: 0.4 },

@@ -77,6 +77,26 @@ export default {
         headers,
       });
     }
+    if (url.pathname.startsWith('/static-mockups/')) {
+      const headers = new Headers({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      const match = /^\/static-mockups\/(LM-VM-[A-Z]{3}-\d{3})\/([a-f0-9]{24})\/(manifest\.json|mesh\.bin|black\.png|white\.png|base\.png|thumbnail\.png|default-design\.png)$/.exec(url.pathname);
+      if (!match) return new Response('Static mockup unavailable', { status: 404, headers });
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+      if (!['GET', 'HEAD'].includes(request.method)) { headers.set('Allow', 'GET, HEAD, OPTIONS'); return new Response('Method not allowed', { status: 405, headers }); }
+      const [, sku, version, file] = match;
+      try {
+        const catalog = await env.MOCKUPS.get('public/catalog/products.json');
+        const products = catalog ? (await catalog.json()).products : [];
+        const product = Array.isArray(products) ? products.find(item => item.sku === sku) : null;
+        const scene = product?.staticMockup;
+        if (!scene || scene.status !== 'published' || scene.assetVersion !== version || scene.manifestPath !== `static-mockups/${sku}/${version}/manifest.json` || !Number.isInteger(scene.frame) || scene.frame < 1 || scene.frame > 300 || scene.width !== 2000 || scene.height !== 2000 || scene.format !== 'PNG' || scene.watermark !== false) return new Response('Static mockup unavailable', { status: 404, headers });
+        const object = request.method === 'HEAD' ? await env.MOCKUPS.head(url.pathname.slice(1)) : await env.MOCKUPS.get(url.pathname.slice(1));
+        if (!object) return new Response('Static asset unavailable', { status: 404, headers });
+        headers.set('Content-Type', file.endsWith('.png') ? 'image/png' : file.endsWith('.json') ? 'application/json; charset=UTF-8' : 'application/octet-stream');
+        headers.set('Content-Length', String(object.size));
+        return new Response(request.method === 'HEAD' ? null : object.body, { status: 200, headers });
+      } catch { return new Response('Static mockup temporarily unavailable', { status: 503, headers }); }
+    }
     const publicMockupKey = /^\/mockups\/(LM-VM-[A-Z]{3}-\d{3})\/(?:\1-(?:thumb\.webp|preview\.webm)|gallery\/\1-(?:etsy-(?:\d{2}\.(?:jpe?g|png)|video\.mp4)|gallery-[A-Za-z0-9-]+\.(?:webp|jpe?g|png)))$/.exec(url.pathname)?.[0]?.slice(1);
     if (publicMockupKey) {
       if (request.method !== "GET" && request.method !== "HEAD") {
