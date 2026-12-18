@@ -23,8 +23,7 @@ export async function SiteNav({ current }: SiteNavProps) {
         </div>
       </div>
       <Link href="/composer/">Mockup Generator</Link>
-      <Link href="/#how">How it works</Link>
-      <Link href="/#features">Features</Link>
+      <Link href="/help/#how">How it works</Link>
       <Link href="/guides/" aria-current={current === "guides" ? "page" : undefined}>Guides</Link>
       <Link href="/help/" aria-current={current === "help" ? "page" : undefined}>Help</Link>
     </div>
