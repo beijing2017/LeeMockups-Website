@@ -2,7 +2,7 @@
 .generator-title em{font-style:normal;background:linear-gradient(110deg,#704bf7,#b755be,#ff7863);background-clip:text;color:transparent}
 .home-generator{--size:clamp(510px,calc(100dvh - 222px),820px);width:min(96%,calc(var(--size) + 580px));margin:auto;display:grid;grid-template-columns:23% minmax(0,1fr) 27%;gap:14px;position:relative}
 .home-generator .static-editor,.home-generator .static-editor-layout{display:contents}
-.scene-library,.home-generator .static-preview-panel,.home-generator .static-controls{background:white;border:1px solid #ebe6f3;border-radius:22px;padding:18px;height:var(--size);min-width:0;box-shadow:0 10px 35px #41216f07}
+.scene-library,.home-generator .static-preview-panel,.home-generator .static-controls{background:white;border:1px solid #ebe6f3;border-radius:22px;padding:18px;min-width:0;box-shadow:0 10px 35px #41216f07}
 .scene-library{display:flex;flex-direction:column;gap:14px;font-size:19px}
 .scene-library small{float:right;font-size:13px;color:#766f83}
 .scene-filters,.scene-grid{display:flex;gap:6px;overflow:auto;flex:none}
@@ -12,10 +12,10 @@
 .scene-grid img{width:100%;height:auto;display:block;border-radius:12px}
 .scene-grid a:is([aria-current=true],:hover){outline:2px solid #7850fa;outline-offset:1px;border-radius:12px}
 .home-generator .static-editor-tabs{grid-area:1/2;z-index:1;align-self:start;margin:6px 18px;gap:16px}
-.home-generator .static-preview-panel{grid-area:1/2;padding-top:65px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.home-generator .static-preview-stage,.home-generator .static-preview-panel video{width:min(100%,calc(var(--size) - 112px));aspect-ratio:1}
+.home-generator .static-preview-panel{grid-area:1/2;padding-top:70px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.home-generator .static-preview-stage,.home-generator .static-preview-panel video{width:min(100%,calc(var(--size) - 90px));aspect-ratio:1}
 .home-generator .static-editor-status{margin:6px 0 0;min-height:0;font-size:12px}
-.home-generator .static-controls{grid-area:1/3;display:flex;justify-content:center;flex-direction:column;overflow:auto}
+.home-generator .static-controls{grid-area:1/3;display:flex;justify-content:flex-start;flex-direction:column;overflow:auto}
 .home-generator .static-controls [hidden]{display:none!important}
 .home-generator .static-controls h2{font-size:19px;margin:0 0 12px}
 .home-generator .static-upload{padding:12px;min-height:86px}
@@ -24,6 +24,14 @@
 .home-generator .static-placement canvas{max-width:clamp(95px,calc(var(--size) - 405px),310px);margin:6px auto}
 .sample-art{display:block;width:100%;height:clamp(90px,calc(var(--size) - 400px),290px);object-fit:contain;padding:15%;background:#faf8ff;margin:14px auto;border-radius:12px}
 .home-generator .static-controls p{font-size:12px;color:#766f83;margin:8px 0}
+.home-generator .static-controls .button + p{margin-top:20px}
+@media(min-width:851px){
+ .home-generator .scene-library,.home-generator .static-controls{contain:size;min-height:0;align-self:stretch}
+ .home-generator .static-controls{container-type:size}
+ .home-generator .static-controls>div{flex:none}
+ .home-generator .sample-art{height:clamp(86px,100cqh - 297px,360px);padding:min(12%,4cqh)}
+ .home-generator .static-placement canvas{max-width:clamp(90px,100cqh - 388px,290px)}
+}
 @media(max-width:850px){
 .home-page .generator-title{font-size:5.2vw;margin:21px auto}
 .home-generator{display:flex;flex-direction:column;width:94%;gap:10px}
