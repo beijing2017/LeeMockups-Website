@@ -15,7 +15,7 @@ export function HomeGenerator({ scenes }: { scenes: CatalogProduct[] }) {
   const labels: Record<string,string> = { SHI:"T-Shirt", FRA:"Frame", MUG:"Mug" };
   return <div className="home-generator">
     <aside className="scene-library">
-      <strong>Mockups <small>{visible.length}</small></strong>
+      <strong>Mockups <small>({visible.length})</small></strong>
       <div className="scene-filters">{["", ...new Set(scenes.map(p=>p.category))].map(key =>
         <button key={key} aria-pressed={category===key} onClick={()=>filter(key)}>
           {key ? labels[key] || scenes.find(p=>p.category===key)?.categoryName || key : "All"}
