@@ -29,7 +29,7 @@
  .home-generator .scene-library,.home-generator .static-controls{contain:size;min-height:0;align-self:stretch}
  .home-generator .static-controls{container-type:size}
  .home-generator .static-controls>div{flex:none}
- .home-generator .sample-art{height:clamp(86px,100cqh - 297px,360px);padding:min(12%,4cqh)}
+ .home-generator .sample-art{height:clamp(86px,100cqh - 297px,360px);padding:12px 32%}
  .home-generator .static-placement canvas{max-width:clamp(90px,100cqh - 388px,290px)}
 }
 @media(max-width:850px){
