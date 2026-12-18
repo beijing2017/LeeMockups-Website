@@ -24,14 +24,14 @@ export function checkoutSource(sku:string):Source {
   } catch { return {entry_path_type:"unknown"}; }
 }
 
-export function useSceneEvents(product:CatalogProduct|undefined,staticPage=false) {
+export function useSceneEvents(product:CatalogProduct|undefined,staticPage=false,deferView=false) {
   const seen=useRef(new Set<string>());
   const sku=product?.sku;
   const variant=staticPage?"static_free":product?.isFree?"video_demo":"video_paid";
   const price=variant==="video_paid"?product?.priceUsd:0;
   useEffect(()=>{
     function view(){
-      if(!sku||!trackingAllowed())return;
+      if(deferView||!sku||!trackingAllowed())return;
       const id="view:"+sku+variant;
       if(seen.current.has(id))return;
       if(staticPage)remember(sku);
@@ -42,7 +42,7 @@ export function useSceneEvents(product:CatalogProduct|undefined,staticPage=false
     view();
     window.addEventListener("leemockups-consent",view);
     return ()=>window.removeEventListener("leemockups-consent",view);
-  },[sku,variant,price,staticPage]);
+  },[sku,variant,price,staticPage,deferView]);
   function event(name:string,extra:Record<string,unknown>={},group=""){
     if(!sku||!trackingAllowed())return;
     const id=[sku,name,group].join(":");

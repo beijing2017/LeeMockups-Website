@@ -1,3 +1,5 @@
+import { HomeGenerator } from "@/components/home-generator";
+import { publishedStaticProducts } from "@/lib/free-static.mjs";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Check, ImagePlus, Play, Sparkles } from "lucide-react";
@@ -39,18 +41,11 @@ export default async function Home() {
   return <main className="home-page">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
     <div className="home-showcase">
-      <svg className="hero-logo-watermark" viewBox="0 0 1600 1100" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
-        <defs><linearGradient id="hero-logo-gradient" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#8255f3" /><stop offset="1" stopColor="#ff7771" /></linearGradient></defs>
-        <g className="hero-mark-layer hero-mark-back"><rect x="270" y="-80" width="920" height="1080" rx="84" transform="rotate(-15 730 460)" fill="none" stroke="#8255f3" strokeOpacity=".10" strokeWidth="6" /></g>
-        <g className="hero-mark-layer hero-mark-middle"><rect x="470" y="10" width="920" height="1050" rx="84" transform="rotate(-11 930 535)" fill="none" stroke="#a778ee" strokeOpacity=".10" strokeWidth="6" /></g>
-        <g className="hero-mark-layer hero-mark-front"><rect x="620" y="60" width="900" height="1010" rx="84" transform="rotate(-8 1070 565)" fill="none" stroke="url(#hero-logo-gradient)" strokeOpacity=".13" strokeWidth="7" /></g>
-        <g className="hero-mark-layer hero-mark-detail"><circle cx="1270" cy="215" r="55" fill="url(#hero-logo-gradient)" opacity=".07" /><path d="M915 1035 1120 690l142 180 125-143 143 221" fill="none" stroke="url(#hero-logo-gradient)" strokeOpacity=".06" strokeWidth="110" strokeLinejoin="round" strokeLinecap="round" /></g>
-      </svg>
       <SiteNav />
-      <section className="hero product-first-hero shell" id="top">
+      <h1 className="generator-title" id="top">Free Mockup &amp; <em>Video Mockup Generator</em></h1>
+      <HomeGenerator scenes={publishedStaticProducts(products)} />
+      <section className="hero product-first-hero shell">
         <div className="hero-copy">
-          <div className="eyebrow">Made for print-on-demand sellers</div>
-          <h1>Free Mockup &amp; <em>Video Mockup Generator</em></h1>
           <p>Showcase your designs with professional product mockups. Upload your artwork, download free high-resolution images, or bring your designs to life with video.</p>
           <div className="hero-actions"><a className="button primary" href="/free-mockups/">Explore Free Mockups</a><a className="button hero-generator-button" href="/mockups/">Explore Video Mockups</a></div>
         </div>
