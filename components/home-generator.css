@@ -42,7 +42,7 @@
  .home-generator .static-controls{container-type:size}
  .home-generator .static-controls>div{flex:none}
  .home-generator .sample-art{height:clamp(86px,100cqh - 297px,360px);width:100%}
- .home-generator .static-placement canvas{max-width:clamp(90px,100cqh - 388px,290px)}
+ .home-generator .static-placement canvas{max-width:clamp(90px,100cqh - 370px,300px);max-height:max(115px,100cqh - 310px);width:auto}
 }
 @media(max-width:850px){
 .home-page .generator-title{font-size:5.2vw;margin:21px auto}
@@ -71,3 +71,9 @@
 .home-generator .static-controls small{margin-top:4px}
 .home-generator .static-preview-stage,.home-generator .static-preview-panel video{width:min(100%,41dvh)}
 }
+
+.home-generator .static-controls .placement-tip{text-align:center;margin:10px 0 2px;line-height:1.4}
+.home-generator .static-controls .static-placement + button.button{min-height:54px}
+.home-generator .static-placement{margin-inline:auto;border:0;padding:0}
+.home-generator .static-placement canvas{border-radius:8px;cursor:move}
+
